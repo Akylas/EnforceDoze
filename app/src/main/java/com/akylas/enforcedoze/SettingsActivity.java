@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.DialogFragment;
@@ -36,6 +37,7 @@ import android.view.MenuItem;
 import android.view.View;
 
 import com.afollestad.materialdialogs.MaterialDialog;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.jakewharton.processphoenix.ProcessPhoenix;
 import com.nanotasks.Completion;
@@ -142,10 +144,22 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             return fragment;
         }
 
+        private static android.graphics.drawable.Drawable tintedIcon(android.graphics.drawable.Drawable icon, int tint) {
+            android.graphics.drawable.Drawable wrapped = DrawableCompat.wrap(icon.mutate());
+            DrawableCompat.setTint(wrapped, tint);
+            return wrapped;
+        }
+
         private void removeIconSpace(PreferenceGroup group) {
             for (int i = 0; i < group.getPreferenceCount(); i++) {
                 Preference pref = group.getPreference(i);
                 pref.setIconSpaceReserved(false);
+                // the sub-screen icons are plain white/black vectors; tint them to the theme
+                // (the colored sponsor heart keeps its own color)
+                if (pref.getIcon() != null && !"sponsorProject".equals(pref.getKey())) {
+                    int tint = MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
+                    pref.setIcon(tintedIcon(pref.getIcon(), tint));
+                }
 
                 if (pref instanceof PreferenceGroup) {
                     removeIconSpace((PreferenceGroup) pref);
