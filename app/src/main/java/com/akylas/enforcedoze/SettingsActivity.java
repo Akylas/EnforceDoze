@@ -388,7 +388,17 @@ public class SettingsActivity extends AppCompatActivity {
                         builder.setTitle(getString(R.string.usage_access_permission));
                         builder.setMessage(getString(R.string.usage_access_explanation));
                         builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
-                            getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                            Intent usageIntent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                // jump straight to this app's entry
+                                usageIntent.setData(Uri.parse("package:" + getActivity().getPackageName()));
+                            }
+                            try {
+                                getActivity().startActivity(usageIntent);
+                            } catch (Exception e) {
+                                // some OEM builds reject the per-app form, fall back to the list
+                                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                            }
                             dialogInterface.dismiss();
                         });
                         builder.show();
