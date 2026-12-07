@@ -84,6 +84,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         SettingsFragment fragment = SettingsFragment.newInstance(pref.getKey());
         getSupportFragmentManager()
                 .beginTransaction()
+                .setCustomAnimations(R.anim.settings_enter, R.anim.settings_exit, R.anim.settings_pop_enter, R.anim.settings_pop_exit)
                 .replace(R.id.settings, fragment)
                 .addToBackStack(pref.getKey())
                 .commit();
@@ -169,6 +170,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         @Override
         public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
+            // opaque so a sliding screen fully covers the one underneath
+            view.setBackgroundColor(MaterialColors.getColor(view, android.R.attr.colorBackground));
 
             ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
                 RecyclerView recyclerView =

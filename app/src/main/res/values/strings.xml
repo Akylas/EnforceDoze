@@ -268,4 +268,5 @@
     <string name="settings_summary_delay">Delay: %1$s</string>
     <string name="settings_summary_periods">Custom periods: %1$d</string>
     <string name="duration_seconds_short">%1$d s</string>
+    <string name="tunables_no_root_banner_title">Root not available</string>
 </resources>
