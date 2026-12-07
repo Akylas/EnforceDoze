@@ -39,8 +39,6 @@ import androidx.appcompat.widget.SwitchCompat;
 import android.text.SpannableString;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.TextView;
@@ -143,10 +141,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                 startActivity(new Intent(MainActivity.this, DozeBatteryStatsActivity.class)));
         btnEnableDozeUnsupported = findViewById(R.id.btnEnableDozeUnsupported);
         btnEnableDozeUnsupported.setOnClickListener(v -> showEnableDozeOnUnsupportedDeviceDialog());
-        // Show the unsupported-device button only when Doze is OEM-disabled
-        if (!isDozeEnabledByOEM) {
-            btnEnableDozeUnsupported.setVisibility(android.view.View.VISIBLE);
-        }
+        updateEnableDozeUnsupportedButton();
 
         if (!Utils.isPostNotificationPermissionGranted(this)) {
             requestNotificationPermission();
@@ -250,6 +245,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                         progressDialog.dismiss();
                     }
                     isSuAvailable = result;
+                    updateEnableDozeUnsupportedButton();
                     log("SU available: " + Boolean.toString(result));
                     if (isSuAvailable) {
                         log("Phone is rooted and SU permission granted");
@@ -356,6 +352,8 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         if (settings != null) {
             settings.registerOnSharedPreferenceChangeListener(this);
         }
+        isDumpPermGranted = Utils.isDumpPermissionGranted(getApplicationContext());
+        updateEnableDozeUnsupportedButton();
         updateToggleState();
         // Show disabled notification if EnforceDoze is disabled
         if (!serviceEnabled) {
@@ -484,30 +482,10 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
 //        }
     }
 
-    @Override
-    public boolean onPrepareOptionsMenu(Menu menu) {
-        isDumpPermGranted = Utils.isDumpPermissionGranted(getApplicationContext());
-
-        if (isDozeEnabledByOEM || (Utils.isDeviceRunningOnN() && !isSuAvailable)) {
-            menu.getItem(0).setVisible(false);
-        }
-
-        return super.onPrepareOptionsMenu(menu);
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.action_toggle_doze) {
-            showEnableDozeOnUnsupportedDeviceDialog();
-        }
-        return super.onOptionsItemSelected(item);
+    private void updateEnableDozeUnsupportedButton() {
+        if (btnEnableDozeUnsupported == null) return;
+        boolean unsupported = !isDozeEnabledByOEM && !(Utils.isDeviceRunningOnN() && !isSuAvailable);
+        btnEnableDozeUnsupported.setVisibility(unsupported ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     @Override

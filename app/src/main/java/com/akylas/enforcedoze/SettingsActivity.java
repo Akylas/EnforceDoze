@@ -75,11 +75,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        getSupportFragmentManager().addOnBackStackChangedListener(() -> {
-            if (getSupportFragmentManager().getBackStackEntryCount() == 0) {
-                getSupportActionBar().setTitle(R.string.settings_menu_item);
-            }
-        });
     }
 
     @Override
@@ -90,7 +85,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                 .replace(R.id.settings, fragment)
                 .addToBackStack(pref.getKey())
                 .commit();
-        getSupportActionBar().setTitle(pref.getTitle());
         return true;
     }
 
@@ -136,6 +130,8 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
         boolean isSuAvailable = false;
         boolean isShizukuAvailable = false;
+        // last known root/shizuku state, shared so each new sub-screen starts with the right enabled state
+        private static Boolean cachedRootEnabled = null;
         private ShizukuHandler shizukuHandler;
 
         public static SettingsFragment newInstance(String rootKey) {
@@ -201,6 +197,21 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            // title lives with the visible screen so it survives rotation and back navigation
+            AppCompatActivity activity = (AppCompatActivity) getActivity();
+            if (activity != null && activity.getSupportActionBar() != null) {
+                CharSequence title = getPreferenceScreen() != null ? getPreferenceScreen().getTitle() : null;
+                if (title != null) {
+                    activity.getSupportActionBar().setTitle(title);
+                } else {
+                    activity.getSupportActionBar().setTitle(R.string.settings_menu_item);
+                }
+            }
         }
 
         private void initializeShizuku() {
@@ -373,7 +384,17 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                             builder.setTitle(getString(R.string.usage_access_permission));
                             builder.setMessage(getString(R.string.usage_access_explanation));
                             builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
-                                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                                Intent usageIntent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    // jump straight to this app's entry
+                                    usageIntent.setData(Uri.parse("package:" + getActivity().getPackageName()));
+                                }
+                                try {
+                                    getActivity().startActivity(usageIntent);
+                                } catch (Exception e) {
+                                    // some OEM builds reject the per-app form, fall back to the list
+                                    getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                                }
                                 dialogInterface.dismiss();
                             });
                             builder.show();
@@ -381,6 +402,10 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     }
                     return true;
                 });
+            }
+
+            if (cachedRootEnabled != null) {
+                toggleRootFeatures(cachedRootEnabled);
             }
 
             // --- Scheduling sub-screen preferences ---
@@ -658,6 +683,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         }
 
         public void toggleRootFeatures(final boolean enabled) {
+            cachedRootEnabled = enabled;
             if (getActivity() != null) {
                 getActivity().runOnUiThread(() -> {
                     Preference turnOffDataInDoze = findPreference("turnOffDataInDoze");
