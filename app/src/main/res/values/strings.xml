@@ -242,4 +242,30 @@
     <string name="settings_scheduling_summary">Control when EnforceDoze runs</string>
     <string name="settings_advanced_title">Advanced</string>
     <string name="settings_advanced_summary">Diagnostics, reset &amp; other options</string>
+
+    <!-- Doze battery stats -->
+    <string name="stats_summary_time_in_doze">In Doze</string>
+    <string name="stats_summary_sessions">Sessions</string>
+    <string name="stats_summary_drain_per_hour">Drain / hour</string>
+    <string name="stats_drain_percent">−%1$d%%</string>
+    <string name="stats_drain_none">0%</string>
+    <string name="stats_maintenance_title">Maintenance · %1$s</string>
+    <string name="stats_session_description">%1$s, %2$s, %3$d%% battery used</string>
+    <string name="stats_duration_days_hours">%1$d d %2$d h</string>
+    <string name="stats_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="stats_duration_minutes">%1$d min</string>
+    <string name="stats_duration_under_minute">&lt; 1 min</string>
+    <string name="stats_day_today">Today</string>
+    <string name="stats_day_yesterday">Yesterday</string>
+    <string name="stats_empty">No Doze sessions recorded yet. Turn on EnforceDoze and lock your screen.</string>
+    <string name="root_banner_text">Root access wasn\'t granted, so EnforceDoze can\'t run yet. Without root you can still use it after a one-time setup.</string>
+    <string name="info_card_expand_hint">Tap to expand or collapse</string>
+    <string name="settings_doze_cat_any">Works on any device</string>
+    <string name="settings_doze_cat_root">Needs root or Shizuku</string>
+    <string name="root_banner_pref_title">Root or Shizuku not available</string>
+    <string name="root_banner_pref_summary">These options stay off until EnforceDoze has root or Shizuku access. Choose the execution mode in General.</string>
+    <string name="settings_summary_execution_mode">Execution mode: %1$s</string>
+    <string name="settings_summary_delay">Delay: %1$s</string>
+    <string name="settings_summary_periods">Custom periods: %1$d</string>
+    <string name="duration_seconds_short">%1$d s</string>
 </resources>

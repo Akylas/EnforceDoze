@@ -213,9 +213,41 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             super.onCreate(savedInstanceState);
         }
 
+        // the root screen shows live state instead of static descriptions
+        private void updateRootSummaries() {
+            if (getPreferenceScreen() == null || getArguments() != null && getArguments().getString(ARG_PREFERENCE_ROOT) != null) {
+                return;
+            }
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+
+            Preference general = findPreference("generalSettings");
+            ListPreference mode = findPreference("executionMode");
+            if (general != null && mode != null && mode.getEntry() != null) {
+                general.setSummary(getString(R.string.settings_summary_execution_mode, mode.getEntry()));
+            }
+
+            Preference scheduling = findPreference("schedulingSettings");
+            if (scheduling != null) {
+                java.util.List<String> parts = new ArrayList<>();
+                int delay = prefs.getInt("dozeEnterDelay", 0);
+                if (delay > 0) {
+                    String value = delay % 60 == 0 ? getString(R.string.stats_duration_minutes, delay / 60)
+                            : delay < 60 ? getString(R.string.duration_seconds_short, delay)
+                            : getString(R.string.stats_duration_minutes, delay / 60) + " " + getString(R.string.duration_seconds_short, delay % 60);
+                    parts.add(getString(R.string.settings_summary_delay, value));
+                }
+                int periods = getSortedCustomDozePeriods(prefs).size();
+                if (periods > 0) {
+                    parts.add(getString(R.string.settings_summary_periods, periods));
+                }
+                scheduling.setSummary(parts.isEmpty() ? getString(R.string.settings_scheduling_summary) : android.text.TextUtils.join(" · ", parts));
+            }
+        }
+
         @Override
         public void onResume() {
             super.onResume();
+            updateRootSummaries();
             // title lives with the visible screen so it survives rotation and back navigation
             AppCompatActivity activity = (AppCompatActivity) getActivity();
             if (activity != null && activity.getSupportActionBar() != null) {
@@ -321,7 +353,6 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
             if (turnOffDataInDoze != null) {
                 turnOffDataInDoze.setEnabled(false);
-                turnOffDataInDoze.setSummary(getString(R.string.root_required_text));
                 turnOffDataInDoze.setOnPreferenceChangeListener((preference, o) -> {
                     final boolean newValue = (boolean) o;
                     if (!newValue) {
@@ -346,19 +377,15 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
             }
             if (dozeNotificationBlocklist != null) {
                 dozeNotificationBlocklist.setEnabled(false);
-                dozeNotificationBlocklist.setSummary(getString(R.string.root_required_text));
             }
             if (dozeAppBlocklist != null) {
                 dozeAppBlocklist.setEnabled(false);
-                dozeAppBlocklist.setSummary(getString(R.string.root_required_text));
             }
             if (turnOffBluetoothInDoze != null) {
                 turnOffBluetoothInDoze.setEnabled(false);
-                turnOffBluetoothInDoze.setSummary(getString(R.string.root_required_text));
             }
             if (turnOffGPSInDoze != null) {
                 turnOffGPSInDoze.setEnabled(false);
-                turnOffGPSInDoze.setSummary(getString(R.string.root_required_text));
             }
 
             Preference whitelistMusicAppNetwork = findPreference("whitelistMusicAppNetwork");
@@ -693,7 +720,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
         private void setPreferenceState(Preference pref, boolean enabled, int summaryResId) {
             if (pref == null) return;
             pref.setEnabled(enabled);
-            pref.setSummary(getString(enabled ? summaryResId : R.string.root_required_text));
+            pref.setSummary(getString(summaryResId));
         }
 
         public void toggleRootFeatures(final boolean enabled) {
@@ -720,7 +747,11 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     setPreferenceState(turnOnAirplaneInDoze, enabled, R.string.enable_airplane_setting_summary);
                     setPreferenceState(turnOffBluetoothInDoze, enabled, R.string.disable_bluetooth_setting_summary);
                     setPreferenceState(turnOffGPSInDoze, enabled, R.string.disable_gps_setting_summary);
-                    setPreferenceState(whitelistAppsFromDozeMode, enabled, R.string.whitelist_apps_setting_summary);
+                    setPreferenceState(whitelistAppsFromDozeMode, enabled, enabled ? R.string.whitelist_apps_setting_summary : R.string.root_required_text);
+                    Preference rootBanner = findPreference("rootNeededBanner");
+                    if (rootBanner != null) {
+                        rootBanner.setVisible(!enabled);
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         Preference turnOffWiFiInDoze = findPreference("turnOffWiFiInDoze");
                         setPreferenceState(turnOffWiFiInDoze, enabled, R.string.disable_wifi_during_doze_setting_summary);

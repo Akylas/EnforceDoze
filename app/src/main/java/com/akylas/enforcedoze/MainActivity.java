@@ -95,7 +95,26 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         } else {
             textViewStatus.setText(R.string.service_inactive);
         }
+        updateHeroCard();
     }
+
+    // active service gets the primary tone, everything else the quieter secondary one
+    private void updateHeroCard() {
+        com.google.android.material.card.MaterialCardView hero = findViewById(R.id.heroCard);
+        if (hero == null) return;
+        int containerAttr = serviceEnabled ? com.google.android.material.R.attr.colorPrimaryContainer : com.google.android.material.R.attr.colorSecondaryContainer;
+        int onContainerAttr = serviceEnabled ? com.google.android.material.R.attr.colorOnPrimaryContainer : com.google.android.material.R.attr.colorOnSecondaryContainer;
+        hero.setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(this, containerAttr, 0));
+        int onContainer = com.google.android.material.color.MaterialColors.getColor(this, onContainerAttr, 0);
+        textViewStatus.setTextColor(onContainer);
+        toggleForceDozeSwitch.setTextColor(onContainer);
+    }
+
+    private void showRootBanner() {
+        findViewById(R.id.rootBanner).setVisibility(android.view.View.VISIBLE);
+        findViewById(R.id.btnRootWorkaround).setOnClickListener(v -> showRootWorkaroundInstructions());
+    }
+
     private void updateToggleEnabled() {
         serviceEnabled = settings.getBoolean("serviceEnabled", false);
         toggleForceDozeSwitch.setOnCheckedChangeListener(null);
@@ -142,6 +161,14 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         btnEnableDozeUnsupported = findViewById(R.id.btnEnableDozeUnsupported);
         btnEnableDozeUnsupported.setOnClickListener(v -> showEnableDozeOnUnsupportedDeviceDialog());
         updateEnableDozeUnsupportedButton();
+
+        TextView infoText = findViewById(R.id.textView);
+        View infoCard = findViewById(R.id.infoCard);
+        infoCard.setContentDescription(getString(R.string.info_card_expand_hint));
+        infoCard.setOnClickListener(v -> {
+            boolean collapsed = infoText.getMaxLines() != Integer.MAX_VALUE;
+            infoText.setMaxLines(collapsed ? Integer.MAX_VALUE : 3);
+        });
 
         if (!Utils.isPostNotificationPermissionGranted(this)) {
             requestNotificationPermission();
@@ -247,6 +274,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                     isSuAvailable = result;
                     updateEnableDozeUnsupportedButton();
                     log("SU available: " + Boolean.toString(result));
+                    findViewById(R.id.rootBanner).setVisibility(isSuAvailable ? View.GONE : View.VISIBLE);
                     if (isSuAvailable) {
                         log("Phone is rooted and SU permission granted");
                         editor = settings.edit();
@@ -288,18 +316,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                         editor = settings.edit();
                         editor.putBoolean("isSuAvailable", false);
                         editor.apply();
-                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                        builder.setTitle(getString(R.string.error_text));
-                        builder.setMessage(getString(R.string.root_workaround_text));
-                        builder.setPositiveButton(getString(R.string.close_button_text), null);
-                        builder.setNegativeButton(getString(R.string.root_workaround_button_text), new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialogInterface, int i) {
-                                dialogInterface.dismiss();
-                                showRootWorkaroundInstructions();
-                            }
-                        });
-                        builder.show();
+                        showRootBanner();
                     }
                 }
 
@@ -313,18 +330,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                     editor = settings.edit();
                     editor.putBoolean("isSuAvailable", false);
                     editor.apply();
-                    MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                    builder.setTitle(getString(R.string.error_text));
-                    builder.setMessage(getString(R.string.root_workaround_text));
-                    builder.setPositiveButton(getString(R.string.close_button_text), null);
-                    builder.setNegativeButton(getString(R.string.root_workaround_button_text), new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialogInterface, int i) {
-                            dialogInterface.dismiss();
-                            showRootWorkaroundInstructions();
-                        }
-                    });
-                    builder.show();
+                    showRootBanner();
                 }
             });
             }

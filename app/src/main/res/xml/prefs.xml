@@ -1,4 +1,6 @@
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" android:key="preferenceScreen">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:key="preferenceScreen">
 
     <!-- Sponsor / Donate at top of root settings -->
     <PreferenceCategory android:title="@string/sponsor_card_title">
@@ -68,85 +70,97 @@
         android:key="dozeSettings"
         android:title="@string/settings_doze_enhancements_title"
         android:summary="@string/settings_doze_enhancements_summary"
-        android:icon="@drawable/ic_power_settings_new_white_24dp">
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffWiFiInDoze"
-            android:summary="@string/disable_wifi_during_doze_setting_summary"
-            android:title="@string/disable_wifi_during_doze_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffDataInDoze"
-            android:summary="@string/disable_data_during_doze_setting_summary"
-            android:title="@string/disable_data_during_doze_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOnAirplaneInDoze"
-            android:summary="@string/enable_airplane_setting_summary"
-            android:title="@string/enable_airplane_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffBluetoothInDoze"
-            android:summary="@string/disable_bluetooth_setting_summary"
-            android:title="@string/disable_bluetooth_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffGPSInDoze"
-            android:summary="@string/disable_gps_setting_summary"
-            android:title="@string/disable_gps_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="ignoreIfHotspot"
-            android:summary="@string/ignore_hospot_during_doze_setting_summary"
-            android:title="@string/ignore_hospot_during_doze_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="whitelistMusicAppNetwork"
-            android:summary="@string/whitelist_music_app_network_setting_summary"
-            android:title="@string/whitelist_music_app_network_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="whitelistCurrentApp"
-            android:summary="@string/ignore_current_app_setting_summary"
-            android:title="@string/ignore_current_app_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="disableMotionSensors"
-            android:summary="@string/disable_motion_sensors_setting_summary"
-            android:title="@string/disable_motion_sensors_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffAllSensorsInDoze"
-            android:summary="@string/disable_all_sensors_setting_summary"
-            android:title="@string/disable_all_sensors_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOffBiometricsInDoze"
-            android:summary="@string/disable_biometrics_setting_summary"
-            android:title="@string/disable_biometrics_setting_title" />
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="turnOnBatterySaverInDoze"
-            android:summary="@string/enable_battery_saver_setting_summary"
-            android:title="@string/enable_battery_saver_setting_title" />
-        <Preference
-            android:key="blacklistAppNotifications"
-            android:summary="@string/notif_blocklist_setting_summary"
-            android:title="@string/notif_blocklist_setting_title">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:targetClass="com.akylas.enforcedoze.BlockNotificationsActivity"
-                android:targetPackage="com.akylas.enforcedoze" />
-        </Preference>
-        <Preference
-            android:key="blacklistApps"
-            android:summary="@string/app_blocklist_setting_summary"
-            android:title="@string/app_blocklist_setting_title">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:targetClass="com.akylas.enforcedoze.BlockAppsActivity"
-                android:targetPackage="com.akylas.enforcedoze" />
-        </Preference>
+        android:icon="@drawable/ic_dark_mode_24dp">
+        <PreferenceCategory android:title="@string/settings_doze_cat_any">
+            <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="ignoreIfHotspot"
+                android:summary="@string/ignore_hospot_during_doze_setting_summary"
+                android:title="@string/ignore_hospot_during_doze_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="whitelistMusicAppNetwork"
+                android:summary="@string/whitelist_music_app_network_setting_summary"
+                android:title="@string/whitelist_music_app_network_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="whitelistCurrentApp"
+                android:summary="@string/ignore_current_app_setting_summary"
+                android:title="@string/ignore_current_app_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="disableMotionSensors"
+                android:summary="@string/disable_motion_sensors_setting_summary"
+                android:title="@string/disable_motion_sensors_setting_title" />
+        </PreferenceCategory>
+        <PreferenceCategory
+            android:key="rootOnlyCategory"
+            android:title="@string/settings_doze_cat_root">
+            <Preference
+                android:key="rootNeededBanner"
+                android:selectable="false"
+                android:title="@string/root_banner_pref_title"
+                android:summary="@string/root_banner_pref_summary"
+                app:isPreferenceVisible="false" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffWiFiInDoze"
+                android:summary="@string/disable_wifi_during_doze_setting_summary"
+                android:title="@string/disable_wifi_during_doze_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffDataInDoze"
+                android:summary="@string/disable_data_during_doze_setting_summary"
+                android:title="@string/disable_data_during_doze_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOnAirplaneInDoze"
+                android:summary="@string/enable_airplane_setting_summary"
+                android:title="@string/enable_airplane_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffBluetoothInDoze"
+                android:summary="@string/disable_bluetooth_setting_summary"
+                android:title="@string/disable_bluetooth_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffGPSInDoze"
+                android:summary="@string/disable_gps_setting_summary"
+                android:title="@string/disable_gps_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffAllSensorsInDoze"
+                android:summary="@string/disable_all_sensors_setting_summary"
+                android:title="@string/disable_all_sensors_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOffBiometricsInDoze"
+                android:summary="@string/disable_biometrics_setting_summary"
+                android:title="@string/disable_biometrics_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
+                android:key="turnOnBatterySaverInDoze"
+                android:summary="@string/enable_battery_saver_setting_summary"
+                android:title="@string/enable_battery_saver_setting_title" />
+            <Preference
+                android:key="blacklistAppNotifications"
+                android:summary="@string/notif_blocklist_setting_summary"
+                android:title="@string/notif_blocklist_setting_title">
+                <intent
+                    android:action="android.intent.action.VIEW"
+                    android:targetClass="com.akylas.enforcedoze.BlockNotificationsActivity"
+                    android:targetPackage="com.akylas.enforcedoze" />
+            </Preference>
+            <Preference
+                android:key="blacklistApps"
+                android:summary="@string/app_blocklist_setting_summary"
+                android:title="@string/app_blocklist_setting_title">
+                <intent
+                    android:action="android.intent.action.VIEW"
+                    android:targetClass="com.akylas.enforcedoze.BlockAppsActivity"
+                    android:targetPackage="com.akylas.enforcedoze" />
+            </Preference>
+        </PreferenceCategory>
     </PreferenceScreen>
 
     <!-- Sub-screen: Scheduling -->
@@ -154,7 +168,7 @@
         android:key="schedulingSettings"
         android:title="@string/settings_scheduling_title"
         android:summary="@string/settings_scheduling_summary"
-        android:icon="@drawable/ic_info_outline_white_24dp">
+        android:icon="@drawable/ic_schedule_24dp">
         <com.akylas.enforcedoze.NumberPickerPreference
             bindSummary="false"
             max="1800"
@@ -175,7 +189,7 @@
         android:key="otherSettings"
         android:title="@string/settings_advanced_title"
         android:summary="@string/settings_advanced_summary"
-        android:icon="@drawable/ic_settings_black_18dp">
+        android:icon="@drawable/ic_build_24dp">
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="disableStats"
