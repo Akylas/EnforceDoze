@@ -17,6 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.app.ActivityCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.DialogFragment;
@@ -24,10 +25,10 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragment;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
+import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -36,6 +37,7 @@ import android.view.MenuItem;
 import android.view.View;
 
 import com.afollestad.materialdialogs.MaterialDialog;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.jakewharton.processphoenix.ProcessPhoenix;
 import com.nanotasks.Completion;
@@ -50,7 +52,7 @@ import java.util.Set;
 
 import eu.chainfire.libsuperuser.Shell;
 
-public class SettingsActivity extends AppCompatActivity {
+public class SettingsActivity extends AppCompatActivity implements PreferenceFragmentCompat.OnPreferenceStartScreenCallback {
     public static String TAG = "EnforceDoze";
     static MaterialDialog progressDialog1 = null;
     private static Shell.Interactive rootSession;
@@ -75,6 +77,18 @@ public class SettingsActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
+    }
+
+    @Override
+    public boolean onPreferenceStartScreen(PreferenceFragmentCompat caller, PreferenceScreen pref) {
+        SettingsFragment fragment = SettingsFragment.newInstance(pref.getKey());
+        getSupportFragmentManager()
+                .beginTransaction()
+                .setCustomAnimations(R.anim.settings_enter, R.anim.settings_exit, R.anim.settings_pop_enter, R.anim.settings_pop_exit)
+                .replace(R.id.settings, fragment)
+                .addToBackStack(pref.getKey())
+                .commit();
+        return true;
     }
 
     public static void reloadSettings(Context context) {
@@ -105,7 +119,11 @@ public class SettingsActivity extends AppCompatActivity {
         int id = item.getItemId();
         switch (id) {
             case android.R.id.home:
-                onBackPressed();
+                if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
+                    getSupportFragmentManager().popBackStack();
+                } else {
+                    onBackPressed();
+                }
                 return true;
         }
         return super.onOptionsItemSelected(item);
@@ -115,12 +133,34 @@ public class SettingsActivity extends AppCompatActivity {
 
         boolean isSuAvailable = false;
         boolean isShizukuAvailable = false;
+        // last known root/shizuku state, shared so each new sub-screen starts with the right enabled state
+        private static Boolean cachedRootEnabled = null;
         private ShizukuHandler shizukuHandler;
+
+        public static SettingsFragment newInstance(String rootKey) {
+            SettingsFragment fragment = new SettingsFragment();
+            Bundle args = new Bundle();
+            args.putString(ARG_PREFERENCE_ROOT, rootKey);
+            fragment.setArguments(args);
+            return fragment;
+        }
+
+        private static android.graphics.drawable.Drawable tintedIcon(android.graphics.drawable.Drawable icon, int tint) {
+            android.graphics.drawable.Drawable wrapped = DrawableCompat.wrap(icon.mutate());
+            DrawableCompat.setTint(wrapped, tint);
+            return wrapped;
+        }
 
         private void removeIconSpace(PreferenceGroup group) {
             for (int i = 0; i < group.getPreferenceCount(); i++) {
                 Preference pref = group.getPreference(i);
                 pref.setIconSpaceReserved(false);
+                // the sub-screen icons are plain white/black vectors; tint them to the theme
+                // (the colored sponsor heart keeps its own color)
+                if (pref.getIcon() != null && !"sponsorProject".equals(pref.getKey())) {
+                    int tint = MaterialColors.getColor(requireContext(), com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
+                    pref.setIcon(tintedIcon(pref.getIcon(), tint));
+                }
 
                 if (pref instanceof PreferenceGroup) {
                     removeIconSpace((PreferenceGroup) pref);
@@ -130,6 +170,8 @@ public class SettingsActivity extends AppCompatActivity {
         @Override
         public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
+            // opaque so a sliding screen fully covers the one underneath
+            view.setBackgroundColor(MaterialColors.getColor(view, android.R.attr.colorBackground));
 
             ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
                 RecyclerView recyclerView =
@@ -174,6 +216,53 @@ public class SettingsActivity extends AppCompatActivity {
             super.onCreate(savedInstanceState);
         }
 
+        // the root screen shows live state instead of static descriptions
+        private void updateRootSummaries() {
+            if (getPreferenceScreen() == null || getArguments() != null && getArguments().getString(ARG_PREFERENCE_ROOT) != null) {
+                return;
+            }
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+
+            Preference general = findPreference("generalSettings");
+            ListPreference mode = findPreference("executionMode");
+            if (general != null && mode != null && mode.getEntry() != null) {
+                general.setSummary(getString(R.string.settings_summary_execution_mode, mode.getEntry()));
+            }
+
+            Preference scheduling = findPreference("schedulingSettings");
+            if (scheduling != null) {
+                java.util.List<String> parts = new ArrayList<>();
+                int delay = prefs.getInt("dozeEnterDelay", 0);
+                if (delay > 0) {
+                    String value = delay % 60 == 0 ? getString(R.string.stats_duration_minutes, delay / 60)
+                            : delay < 60 ? getString(R.string.duration_seconds_short, delay)
+                            : getString(R.string.stats_duration_minutes, delay / 60) + " " + getString(R.string.duration_seconds_short, delay % 60);
+                    parts.add(getString(R.string.settings_summary_delay, value));
+                }
+                int periods = getSortedCustomDozePeriods(prefs).size();
+                if (periods > 0) {
+                    parts.add(getString(R.string.settings_summary_periods, periods));
+                }
+                scheduling.setSummary(parts.isEmpty() ? getString(R.string.settings_scheduling_summary) : android.text.TextUtils.join(" · ", parts));
+            }
+        }
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            updateRootSummaries();
+            // title lives with the visible screen so it survives rotation and back navigation
+            AppCompatActivity activity = (AppCompatActivity) getActivity();
+            if (activity != null && activity.getSupportActionBar() != null) {
+                CharSequence title = getPreferenceScreen() != null ? getPreferenceScreen().getTitle() : null;
+                if (title != null) {
+                    activity.getSupportActionBar().setTitle(title);
+                } else {
+                    activity.getSupportActionBar().setTitle(R.string.settings_menu_item);
+                }
+            }
+        }
+
         private void initializeShizuku() {
             shizukuHandler.checkShizukuAvailability();
             shizukuHandler.setOnAvailibilityChangeListener(value -> {
@@ -197,238 +286,13 @@ public class SettingsActivity extends AppCompatActivity {
             executeCommandWithRoot("whoami");
             executeCommandWithoutRoot("whoami");
 
-            addPreferencesFromResource(R.xml.prefs);
+            setPreferencesFromResource(R.xml.prefs, rootKey);
             removeIconSpace(getPreferenceScreen());
-//            PreferenceScreen preferenceScreen = (PreferenceScreen) findPreference("preferenceScreen");
-//            PreferenceCategory mainSettings = (PreferenceCategory) findPreference("mainSettings");
-//            PreferenceCategory dozeSettings = (PreferenceCategory) findPreference("dozeSettings");
-            Preference resetForceDozePref = (Preference) findPreference("resetForceDoze");
-            Preference clearDozeStats = (Preference) findPreference("resetDozeStats");
-            Preference dozeDelay = (Preference) findPreference("dozeEnterDelay");
-            Preference customDozePeriods = (Preference) findPreference("customDozePeriods");
-            Preference showPersistentNotif = (Preference) findPreference("showPersistentNotif");
-            Preference usePermanentDoze = (Preference) findPreference("usePermanentDoze");
-            Preference dozeNotificationBlocklist = (Preference) findPreference("blacklistAppNotifications");
-            Preference dozeAppBlocklist = (Preference) findPreference("blacklistApps");
-            final Preference executionMode = (Preference) findPreference("executionMode");
-            final Preference disableMotionSensors = (Preference) findPreference("disableMotionSensors");
-            Preference turnOffDataInDoze = (Preference) findPreference("turnOffDataInDoze");
-            Preference whitelistMusicAppNetwork = (Preference) findPreference("whitelistMusicAppNetwork");
-            Preference whitelistCurrentApp = (Preference) findPreference("whitelistCurrentApp");
-            final Preference autoRotateBrightnessFix = (Preference) findPreference("autoRotateAndBrightnessFix");
-            SwitchPreferenceCompat autoRotateFixPref = (SwitchPreferenceCompat) findPreference("autoRotateAndBrightnessFix");
 
             SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(getActivity());
             sharedPreferences.registerOnSharedPreferenceChangeListener(this);
-            updateCustomDozePeriodsSummary(customDozePeriods, sharedPreferences);
 
-            resetForceDozePref.setOnPreferenceClickListener(preference -> {
-                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
-                builder.setTitle(getString(R.string.forcedoze_reset_initial_dialog_title));
-                builder.setMessage(getString(R.string.forcedoze_reset_initial_dialog_text));
-                builder.setPositiveButton(getString(R.string.yes_button_text), (dialogInterface, i) -> {
-                    dialogInterface.dismiss();
-                    resetForceDoze();
-                });
-                builder.setNegativeButton(getString(R.string.no_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
-                builder.show();
-                return true;
-            });
-            showPersistentNotif.setOnPreferenceChangeListener((preference, value) -> {
-                if ((boolean)value) {
-                    if (!Utils.isPostNotificationPermissionGranted(getActivity())) {
-                        requestNotificationPermission();
-                        return false;
-                    }
-                }
-                return true;
-            });
-
-
-            executionMode.setOnPreferenceChangeListener((preference, value) -> {
-                if (value.equals("shizuku")) {
-                    initializeShizuku();
-                    ShizukuHandler.getInstance(getActivity()).requestShizukuPermission();
-                    Utils.grantPermissionsViaShizuku(getActivity());
-                    toggleRootFeatures(isSuAvailable || isShizukuAvailable);
-                } else {
-                    toggleRootFeatures(isSuAvailable);
-                }
-                boolean serviceEnabled = sharedPreferences.getBoolean("serviceEnabled", false);
-                if (serviceEnabled) {
-                    Context context = getActivity();
-                    Intent intent = new Intent(context, ForceDozeService.class);
-                    context.stopService(intent);
-                    context.startService(intent);
-                }
-                return true;
-            });
-
-            dozeDelay.setOnPreferenceChangeListener((preference, o) -> {
-                int delay = (int) o;
-                if (delay >= 5 * 60) {
-                    MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
-                    builder.setTitle(getString(R.string.doze_delay_warning_dialog_title));
-                    builder.setMessage(getString(R.string.doze_delay_warning_dialog_text));
-                    builder.setPositiveButton(getString(R.string.okay_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
-                    builder.show();
-                }
-                return true;
-            });
-
-            customDozePeriods.setOnPreferenceClickListener(preference -> {
-                showCustomDozePeriodsDialog(sharedPreferences, customDozePeriods);
-                return true;
-            });
-
-            autoRotateFixPref.setOnPreferenceChangeListener((preference, o) -> {
-                if (!Utils.isWriteSettingsPermissionGranted(getActivity())) {
-                    requestWriteSettingsPermission();
-                    return false;
-                } else return true;
-            });
-
-            clearDozeStats.setOnPreferenceClickListener(preference -> {
-                progressDialog1 = new MaterialDialog.Builder(getActivity())
-                        .title(getString(R.string.please_wait_text))
-                        .cancelable(false)
-                        .autoDismiss(false)
-                        .content(getString(R.string.clearing_doze_stats_text))
-                        .progress(true, 0)
-                        .show();
-                Tasks.executeInBackground(getActivity(), () -> {
-                    log("Clearing Doze stats");
-                    SharedPreferences sharedPreferences13 = PreferenceManager.getDefaultSharedPreferences(getContext());
-                    SharedPreferences.Editor editor = sharedPreferences13.edit();
-                    editor.remove("dozeUsageDataAdvanced");
-                    return editor.commit();
-                }, new Completion<Boolean>() {
-                    @Override
-                    public void onSuccess(Context context, Boolean result) {
-                        if (progressDialog1 != null) {
-                            progressDialog1.dismiss();
-                        }
-                        if (result) {
-                            log("Doze stats successfully cleared");
-                            if (Utils.isMyServiceRunning(ForceDozeService.class, context)) {
-                                Intent intent = new Intent("reload-settings");
-                                LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
-                            }
-                            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                            builder.setTitle(getString(R.string.cleared_text));
-                            builder.setMessage(getString(R.string.doze_battery_stats_clear_msg));
-                            builder.setPositiveButton(getString(R.string.close_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
-                            builder.show();
-                        }
-
-                    }
-
-                    @Override
-                    public void onError(Context context, Exception e) {
-                        Log.e(TAG, "Error clearing Doze stats: " + e.getMessage());
-
-                    }
-                });
-                return true;
-            });
-
-            turnOffDataInDoze.setOnPreferenceChangeListener((preference, o) -> {
-                final boolean newValue = (boolean) o;
-                if (!newValue) {
-                    return true;
-                } else {
-                    if (isSuAvailable) {
-                        log("Phone is rooted and SU permission granted");
-                        log("Granting android.permission.READ_PHONE_STATE to com.akylas.enforcedoze");
-                        executeCommand("pm grant com.akylas.enforcedoze android.permission.READ_PHONE_STATE");
-                        return true;
-                    } else {
-                        log("SU permission denied or not available");
-                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
-                        builder.setTitle(getString(R.string.error_text));
-                        builder.setMessage(getString(R.string.su_perm_denied_msg));
-                        builder.setPositiveButton(getString(R.string.close_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
-                        builder.show();
-                        return false;
-                    }
-                }
-            });
-
-            whitelistMusicAppNetwork.setOnPreferenceChangeListener((preference, o) -> {
-                final boolean newValue = (boolean) o;
-                if (newValue) {
-                    // we need to check if we have notifications permissions
-                    Boolean hasPermission = NotificationService.Companion.getInstance() != null;
-                    if (!hasPermission) {
-                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
-                        builder.setTitle(getString(R.string.notifications_permission));
-                        builder.setMessage(getString(R.string.notifications_permission_explanation));
-                        builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
-                            Intent settingsIntent = null;
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                                settingsIntent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        .putExtra(Settings.EXTRA_APP_PACKAGE, getActivity().getPackageName());
-                            }
-                            getActivity().startActivity(settingsIntent);
-                            dialogInterface.dismiss();
-                        });
-                        builder.show();
-                    }
-                }
-                return true;
-            });
-
-            whitelistCurrentApp.setOnPreferenceChangeListener((preference, o) -> {
-                final boolean newValue = (boolean) o;
-                if (newValue) {
-                    // we need to check if we have notifications permissions
-                    if (!isSuAvailable && !Utils.isUsageStatsPermissionGranted(getContext())) {
-                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
-                        builder.setTitle(getString(R.string.usage_access_permission));
-                        builder.setMessage(getString(R.string.usage_access_explanation));
-                        builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
-                            Intent usageIntent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                // jump straight to this app's entry
-                                usageIntent.setData(Uri.parse("package:" + getActivity().getPackageName()));
-                            }
-                            try {
-                                getActivity().startActivity(usageIntent);
-                            } catch (Exception e) {
-                                // some OEM builds reject the per-app form, fall back to the list
-                                getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
-                            }
-                            dialogInterface.dismiss();
-                        });
-                        builder.show();
-                    }
-                }
-                return true;
-            });
-
-//            if (sharedPreferences.getBoolean("useNonRootSensorWorkaround", false)) {
-//                autoRotateBrightnessFix.setEnabled(true);
-//                disableMotionSensors.setEnabled(true);
-//                sharedPreferences.edit().putBoolean("autoRotateAndBrightnessFix", false).apply();
-//                sharedPreferences.edit().putBoolean("disableMotionSensors", true).apply();
-//            }
-
-            turnOffDataInDoze.setEnabled(false);
-            turnOffDataInDoze.setSummary(getString(R.string.root_required_text));
-            dozeNotificationBlocklist.setEnabled(false);
-            dozeNotificationBlocklist.setSummary(getString(R.string.root_required_text));
-            dozeAppBlocklist.setEnabled(false);
-            dozeAppBlocklist.setSummary(getString(R.string.root_required_text));
-            
-            Preference turnOffBluetoothInDoze = (Preference) findPreference("turnOffBluetoothInDoze");
-            turnOffBluetoothInDoze.setEnabled(false);
-            turnOffBluetoothInDoze.setSummary(getString(R.string.root_required_text));
-            
-            Preference turnOffGPSInDoze = (Preference) findPreference("turnOffGPSInDoze");
-            turnOffGPSInDoze.setEnabled(false);
-            turnOffGPSInDoze.setSummary(getString(R.string.root_required_text));
-
+            // --- Sponsor preference (root screen only) ---
             Preference sponsorPref = findPreference("sponsorProject");
             if (sponsorPref != null) {
                 sponsorPref.setOnPreferenceClickListener(preference -> {
@@ -437,6 +301,243 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
+            // --- General sub-screen preferences ---
+            Preference showPersistentNotif = findPreference("showPersistentNotif");
+            if (showPersistentNotif != null) {
+                showPersistentNotif.setOnPreferenceChangeListener((preference, value) -> {
+                    if ((boolean) value) {
+                        if (!Utils.isPostNotificationPermissionGranted(getActivity())) {
+                            requestNotificationPermission();
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+            }
+
+            final Preference executionMode = findPreference("executionMode");
+            if (executionMode != null) {
+                executionMode.setOnPreferenceChangeListener((preference, value) -> {
+                    if (value.equals("shizuku")) {
+                        initializeShizuku();
+                        ShizukuHandler.getInstance(getActivity()).requestShizukuPermission();
+                        Utils.grantPermissionsViaShizuku(getActivity());
+                        toggleRootFeatures(isSuAvailable || isShizukuAvailable);
+                    } else {
+                        toggleRootFeatures(isSuAvailable);
+                    }
+                    boolean serviceEnabled = sharedPreferences.getBoolean("serviceEnabled", false);
+                    if (serviceEnabled) {
+                        Context context = getActivity();
+                        Intent intent = new Intent(context, ForceDozeService.class);
+                        context.stopService(intent);
+                        context.startService(intent);
+                    }
+                    return true;
+                });
+            }
+
+            SwitchPreferenceCompat autoRotateFixPref = findPreference("autoRotateAndBrightnessFix");
+            if (autoRotateFixPref != null) {
+                autoRotateFixPref.setOnPreferenceChangeListener((preference, o) -> {
+                    if (!Utils.isWriteSettingsPermissionGranted(getActivity())) {
+                        requestWriteSettingsPermission();
+                        return false;
+                    } else return true;
+                });
+            }
+
+            // --- Doze Enhancements sub-screen preferences ---
+            Preference turnOffDataInDoze = findPreference("turnOffDataInDoze");
+            Preference dozeNotificationBlocklist = findPreference("blacklistAppNotifications");
+            Preference dozeAppBlocklist = findPreference("blacklistApps");
+            Preference turnOffBluetoothInDoze = findPreference("turnOffBluetoothInDoze");
+            Preference turnOffGPSInDoze = findPreference("turnOffGPSInDoze");
+
+            if (turnOffDataInDoze != null) {
+                turnOffDataInDoze.setEnabled(false);
+                turnOffDataInDoze.setOnPreferenceChangeListener((preference, o) -> {
+                    final boolean newValue = (boolean) o;
+                    if (!newValue) {
+                        return true;
+                    } else {
+                        if (isSuAvailable) {
+                            log("Phone is rooted and SU permission granted");
+                            log("Granting android.permission.READ_PHONE_STATE to com.akylas.enforcedoze");
+                            executeCommand("pm grant com.akylas.enforcedoze android.permission.READ_PHONE_STATE");
+                            return true;
+                        } else {
+                            log("SU permission denied or not available");
+                            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
+                            builder.setTitle(getString(R.string.error_text));
+                            builder.setMessage(getString(R.string.su_perm_denied_msg));
+                            builder.setPositiveButton(getString(R.string.close_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
+                            builder.show();
+                            return false;
+                        }
+                    }
+                });
+            }
+            if (dozeNotificationBlocklist != null) {
+                dozeNotificationBlocklist.setEnabled(false);
+            }
+            if (dozeAppBlocklist != null) {
+                dozeAppBlocklist.setEnabled(false);
+            }
+            if (turnOffBluetoothInDoze != null) {
+                turnOffBluetoothInDoze.setEnabled(false);
+            }
+            if (turnOffGPSInDoze != null) {
+                turnOffGPSInDoze.setEnabled(false);
+            }
+
+            Preference whitelistMusicAppNetwork = findPreference("whitelistMusicAppNetwork");
+            if (whitelistMusicAppNetwork != null) {
+                whitelistMusicAppNetwork.setOnPreferenceChangeListener((preference, o) -> {
+                    final boolean newValue = (boolean) o;
+                    if (newValue) {
+                        Boolean hasPermission = NotificationService.Companion.getInstance() != null;
+                        if (!hasPermission) {
+                            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
+                            builder.setTitle(getString(R.string.notifications_permission));
+                            builder.setMessage(getString(R.string.notifications_permission_explanation));
+                            builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
+                                Intent settingsIntent = null;
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                    settingsIntent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, getActivity().getPackageName());
+                                }
+                                getActivity().startActivity(settingsIntent);
+                                dialogInterface.dismiss();
+                            });
+                            builder.show();
+                        }
+                    }
+                    return true;
+                });
+            }
+
+            Preference whitelistCurrentApp = findPreference("whitelistCurrentApp");
+            if (whitelistCurrentApp != null) {
+                whitelistCurrentApp.setOnPreferenceChangeListener((preference, o) -> {
+                    final boolean newValue = (boolean) o;
+                    if (newValue) {
+                        if (!isSuAvailable && !Utils.isUsageStatsPermissionGranted(getContext())) {
+                            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
+                            builder.setTitle(getString(R.string.usage_access_permission));
+                            builder.setMessage(getString(R.string.usage_access_explanation));
+                            builder.setPositiveButton(getString(R.string.open_button_text), (dialogInterface, i) -> {
+                                Intent usageIntent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    // jump straight to this app's entry
+                                    usageIntent.setData(Uri.parse("package:" + getActivity().getPackageName()));
+                                }
+                                try {
+                                    getActivity().startActivity(usageIntent);
+                                } catch (Exception e) {
+                                    // some OEM builds reject the per-app form, fall back to the list
+                                    getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                                }
+                                dialogInterface.dismiss();
+                            });
+                            builder.show();
+                        }
+                    }
+                    return true;
+                });
+            }
+
+            if (cachedRootEnabled != null) {
+                toggleRootFeatures(cachedRootEnabled);
+            }
+
+            // --- Scheduling sub-screen preferences ---
+            Preference dozeDelay = findPreference("dozeEnterDelay");
+            if (dozeDelay != null) {
+                dozeDelay.setOnPreferenceChangeListener((preference, o) -> {
+                    int delay = (int) o;
+                    if (delay >= 5 * 60) {
+                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
+                        builder.setTitle(getString(R.string.doze_delay_warning_dialog_title));
+                        builder.setMessage(getString(R.string.doze_delay_warning_dialog_text));
+                        builder.setPositiveButton(getString(R.string.okay_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
+                        builder.show();
+                    }
+                    return true;
+                });
+            }
+
+            Preference customDozePeriods = findPreference("customDozePeriods");
+            if (customDozePeriods != null) {
+                updateCustomDozePeriodsSummary(customDozePeriods, sharedPreferences);
+                customDozePeriods.setOnPreferenceClickListener(preference -> {
+                    showCustomDozePeriodsDialog(sharedPreferences, customDozePeriods);
+                    return true;
+                });
+            }
+
+            // --- Advanced sub-screen preferences ---
+            Preference resetForceDozePref = findPreference("resetForceDoze");
+            if (resetForceDozePref != null) {
+                resetForceDozePref.setOnPreferenceClickListener(preference -> {
+                    MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
+                    builder.setTitle(getString(R.string.forcedoze_reset_initial_dialog_title));
+                    builder.setMessage(getString(R.string.forcedoze_reset_initial_dialog_text));
+                    builder.setPositiveButton(getString(R.string.yes_button_text), (dialogInterface, i) -> {
+                        dialogInterface.dismiss();
+                        resetForceDoze();
+                    });
+                    builder.setNegativeButton(getString(R.string.no_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
+                    builder.show();
+                    return true;
+                });
+            }
+
+            Preference clearDozeStats = findPreference("resetDozeStats");
+            if (clearDozeStats != null) {
+                clearDozeStats.setOnPreferenceClickListener(preference -> {
+                    progressDialog1 = new MaterialDialog.Builder(getActivity())
+                            .title(getString(R.string.please_wait_text))
+                            .cancelable(false)
+                            .autoDismiss(false)
+                            .content(getString(R.string.clearing_doze_stats_text))
+                            .progress(true, 0)
+                            .show();
+                    Tasks.executeInBackground(getActivity(), () -> {
+                        log("Clearing Doze stats");
+                        SharedPreferences sharedPreferences13 = PreferenceManager.getDefaultSharedPreferences(getContext());
+                        SharedPreferences.Editor editor = sharedPreferences13.edit();
+                        editor.remove("dozeUsageDataAdvanced");
+                        return editor.commit();
+                    }, new Completion<Boolean>() {
+                        @Override
+                        public void onSuccess(Context context, Boolean result) {
+                            if (progressDialog1 != null) {
+                                progressDialog1.dismiss();
+                            }
+                            if (result) {
+                                log("Doze stats successfully cleared");
+                                if (Utils.isMyServiceRunning(ForceDozeService.class, context)) {
+                                    Intent intent = new Intent("reload-settings");
+                                    LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
+                                }
+                                MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
+                                builder.setTitle(getString(R.string.cleared_text));
+                                builder.setMessage(getString(R.string.doze_battery_stats_clear_msg));
+                                builder.setPositiveButton(getString(R.string.close_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
+                                builder.show();
+                            }
+                        }
+
+                        @Override
+                        public void onError(Context context, Exception e) {
+                            Log.e(TAG, "Error clearing Doze stats: " + e.getMessage());
+                        }
+                    });
+                    return true;
+                });
+            }
         }
 
         public void requestWriteSettingsPermission() {
@@ -564,7 +665,8 @@ public class SettingsActivity extends AppCompatActivity {
 
             switch (requestCode) {
                 case POST_NOTIF_PERMISSION_REQUEST_CODE:
-                    Preference showPersistentNotif = (Preference) findPreference("showPersistentNotif");
+                    Preference showPersistentNotif = findPreference("showPersistentNotif");
+                    if (showPersistentNotif == null) break;
                     showPersistentNotif.setEnabled(false);
                     // If request is cancelled, the result arrays are empty.
                     if (grantResults.length > 0 &&
@@ -618,66 +720,52 @@ public class SettingsActivity extends AppCompatActivity {
             builder.show();
         }
 
+        private void setPreferenceState(Preference pref, boolean enabled, int summaryResId) {
+            if (pref == null) return;
+            pref.setEnabled(enabled);
+            pref.setSummary(getString(summaryResId));
+        }
+
         public void toggleRootFeatures(final boolean enabled) {
+            cachedRootEnabled = enabled;
             if (getActivity() != null) {
                 getActivity().runOnUiThread(() -> {
-                    Preference turnOffDataInDoze = (Preference) findPreference("turnOffDataInDoze");
-                    Preference dozeNotificationBlocklist = (Preference) findPreference("blacklistAppNotifications");
-                    Preference dozeAppBlocklist = (Preference) findPreference("blacklistApps");
-                    Preference turnOffAllSensorsInDoze = (Preference) findPreference("turnOffAllSensorsInDoze");
-                    Preference turnOnBatterySaverInDoze = (Preference) findPreference("turnOnBatterySaverInDoze");
-                    Preference turnOffBiometricsInDoze = (Preference) findPreference("turnOffBiometricsInDoze");
-                    Preference turnOnAirplaneInDoze = (Preference) findPreference("turnOnAirplaneInDoze");
-                    Preference turnOffBluetoothInDoze = (Preference) findPreference("turnOffBluetoothInDoze");
-                    Preference turnOffGPSInDoze = (Preference) findPreference("turnOffGPSInDoze");
-                    Preference whitelistAppsFromDozeMode = (Preference) findPreference("whitelistAppsFromDozeMode");
-                    if (enabled) {
-                        turnOffDataInDoze.setEnabled(true);
-                        turnOffDataInDoze.setSummary(getString(R.string.disable_data_during_doze_setting_summary));
-                        dozeNotificationBlocklist.setEnabled(true);
-                        dozeNotificationBlocklist.setSummary(getString(R.string.notif_blocklist_setting_summary));
-                        dozeAppBlocklist.setEnabled(true);
-                        dozeAppBlocklist.setSummary(getString(R.string.app_blocklist_setting_summary));
-                        turnOffAllSensorsInDoze.setEnabled(true);
-                        turnOffAllSensorsInDoze.setSummary(getString(R.string.disable_all_sensors_setting_summary));
-                        turnOnBatterySaverInDoze.setEnabled(true);
-                        turnOnBatterySaverInDoze.setSummary(getString(R.string.enable_battery_saver_setting_summary));
-                        turnOffBiometricsInDoze.setEnabled(true);
-                        turnOffBiometricsInDoze.setSummary(getString(R.string.disable_biometrics_setting_summary));
-                        turnOnAirplaneInDoze.setEnabled(true);
-                        turnOnAirplaneInDoze.setSummary(getString(R.string.enable_airplane_setting_summary));
-                        turnOffBluetoothInDoze.setEnabled(true);
-                        turnOffBluetoothInDoze.setSummary(getString(R.string.disable_bluetooth_setting_summary));
-                        turnOffGPSInDoze.setEnabled(true);
-                        turnOffGPSInDoze.setSummary(getString(R.string.disable_gps_setting_summary));
-                        whitelistAppsFromDozeMode.setEnabled(true);
-                        whitelistAppsFromDozeMode.setSummary(getString(R.string.whitelist_apps_setting_summary));
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            Preference turnOffWiFiInDoze = (Preference) findPreference("turnOffWiFiInDoze");
-                            turnOffWiFiInDoze.setEnabled(true);
-                            turnOffWiFiInDoze.setSummary(getString(R.string.disable_wifi_during_doze_setting_summary));
+                    Preference turnOffDataInDoze = findPreference("turnOffDataInDoze");
+                    Preference dozeNotificationBlocklist = findPreference("blacklistAppNotifications");
+                    Preference dozeAppBlocklist = findPreference("blacklistApps");
+                    Preference turnOffAllSensorsInDoze = findPreference("turnOffAllSensorsInDoze");
+                    Preference turnOnBatterySaverInDoze = findPreference("turnOnBatterySaverInDoze");
+                    Preference turnOffBiometricsInDoze = findPreference("turnOffBiometricsInDoze");
+                    Preference turnOnAirplaneInDoze = findPreference("turnOnAirplaneInDoze");
+                    Preference turnOffBluetoothInDoze = findPreference("turnOffBluetoothInDoze");
+                    Preference turnOffGPSInDoze = findPreference("turnOffGPSInDoze");
+                    Preference whitelistAppsFromDozeMode = findPreference("whitelistAppsFromDozeMode");
+
+                    setPreferenceState(turnOffDataInDoze, enabled, R.string.disable_data_during_doze_setting_summary);
+                    setPreferenceState(dozeNotificationBlocklist, enabled, R.string.notif_blocklist_setting_summary);
+                    setPreferenceState(dozeAppBlocklist, enabled, R.string.app_blocklist_setting_summary);
+                    setPreferenceState(turnOffAllSensorsInDoze, enabled, R.string.disable_all_sensors_setting_summary);
+                    setPreferenceState(turnOnBatterySaverInDoze, enabled, R.string.enable_battery_saver_setting_summary);
+                    setPreferenceState(turnOffBiometricsInDoze, enabled, R.string.disable_biometrics_setting_summary);
+                    setPreferenceState(turnOnAirplaneInDoze, enabled, R.string.enable_airplane_setting_summary);
+                    setPreferenceState(turnOffBluetoothInDoze, enabled, R.string.disable_bluetooth_setting_summary);
+                    setPreferenceState(turnOffGPSInDoze, enabled, R.string.disable_gps_setting_summary);
+                    setPreferenceState(whitelistAppsFromDozeMode, enabled, enabled ? R.string.whitelist_apps_setting_summary : R.string.root_required_text);
+                    Preference rootBanner = findPreference("rootNeededBanner");
+                    if (rootBanner != null) {
+                        rootBanner.setVisible(!enabled);
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        Preference turnOffWiFiInDoze = findPreference("turnOffWiFiInDoze");
+                        setPreferenceState(turnOffWiFiInDoze, enabled, R.string.disable_wifi_during_doze_setting_summary);
+                        if (!enabled) {
+                            PreferenceManager.getDefaultSharedPreferences(getContext())
+                                    .edit()
+                                    .putBoolean("turnOffWiFiInDoze", false)
+                                    .apply();
                         }
-                    } else {
-                        turnOffDataInDoze.setEnabled(false);
-                        turnOffDataInDoze.setSummary(getString(R.string.root_required_text));
-                        dozeNotificationBlocklist.setEnabled(false);
-                        dozeNotificationBlocklist.setSummary(getString(R.string.root_required_text));
-                        dozeAppBlocklist.setEnabled(false);
-                        dozeAppBlocklist.setSummary(getString(R.string.root_required_text));
-                        turnOffAllSensorsInDoze.setEnabled(false);
-                        turnOffAllSensorsInDoze.setSummary(getString(R.string.root_required_text));
-                        turnOnBatterySaverInDoze.setEnabled(false);
-                        turnOnBatterySaverInDoze.setSummary(getString(R.string.root_required_text));
-                        turnOffBiometricsInDoze.setEnabled(false);
-                        turnOffBiometricsInDoze.setSummary(getString(R.string.root_required_text));
-                        turnOnAirplaneInDoze.setEnabled(false);
-                        turnOnAirplaneInDoze.setSummary(getString(R.string.root_required_text));
-                        turnOffBluetoothInDoze.setEnabled(false);
-                        turnOffBluetoothInDoze.setSummary(getString(R.string.root_required_text));
-                        turnOffGPSInDoze.setEnabled(false);
-                        turnOffGPSInDoze.setSummary(getString(R.string.root_required_text));
-                        whitelistAppsFromDozeMode.setEnabled(false);
-                        whitelistAppsFromDozeMode.setSummary(getString(R.string.root_required_text));
+                    }
+                    if (!enabled) {
                         PreferenceManager.getDefaultSharedPreferences(getContext())
                                 .edit()
                                 .putBoolean("turnOnBatterySaverInDoze", false)
@@ -687,17 +775,6 @@ public class SettingsActivity extends AppCompatActivity {
                                 .putBoolean("turnOffBluetoothInDoze", false)
                                 .putBoolean("turnOffGPSInDoze", false)
                                 .apply();
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            Preference turnOffWiFiInDoze = (Preference) findPreference("turnOffWiFiInDoze");
-                            turnOffWiFiInDoze.setEnabled(false);
-                            turnOffWiFiInDoze.setSummary(getString(R.string.root_required_text));
-                            PreferenceManager.getDefaultSharedPreferences(getContext())
-                                    .edit()
-                                    .putBoolean("turnOffWiFiInDoze", false)
-                                    .apply();
-                        }
-
                     }
                 });
             }
