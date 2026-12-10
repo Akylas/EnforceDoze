@@ -43,7 +43,7 @@
     <string name="persistent_notification_setting_summary">Mostra statistiche Doze in notifica persistente</string>
     <string name="persistent_notification_setting_title">Mostra notifica persistente</string>
     <string name="lockscreen_timeout_setting_summary">Ignora tempo blocca schermo e attiva subito la modalità Doze allo spegnimento dello schermo</string>
-    <string name="lockscreen_timeout_setting_title">Ignora tempo blocca schemro</string>
+    <string name="lockscreen_timeout_setting_title">Ignora tempo blocca schermo</string>
     <string name="doze_delay_setting_summary">Aggiungi ritardo all\'attivazione di Doze dopo lo spegnimento dello schermo</string>
     <string name="doze_delay_setting_title">Ritardo Doze</string>
     <string name="whitelist_apps_setting_summary">Lista bianca dalla modalità Doze</string>
