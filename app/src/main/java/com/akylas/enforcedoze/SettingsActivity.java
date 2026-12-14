@@ -131,7 +131,9 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
 
     public static class SettingsFragment extends PreferenceFragmentCompat implements SharedPreferences.OnSharedPreferenceChangeListener {
 
-        boolean isSuAvailable = false;
+        // static like rootSession: sub-screens are new fragments but reuse the already opened root shell,
+        // which never reports back, so an instance field would stay false there
+        static boolean isSuAvailable = false;
         boolean isShizukuAvailable = false;
         // last known root/shizuku state, shared so each new sub-screen starts with the right enabled state
         private static Boolean cachedRootEnabled = null;
