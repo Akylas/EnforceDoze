@@ -18,3 +18,6 @@
 -dontwarn com.squareup.okhttp.**
 -keep class com.squareup.okhttp.** { *; }
 -keep interface com.squareup.okhttp.** { *; }
+
+# Shizuku.newProcess is invoked via reflection in ShizukuHandler
+-keep class rikka.shizuku.** { *; }
