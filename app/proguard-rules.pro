@@ -18,3 +18,9 @@
 -dontwarn com.squareup.okhttp.**
 -keep class com.squareup.okhttp.** { *; }
 -keep interface com.squareup.okhttp.** { *; }
+
+# ShizukuHandler calls Shizuku.newProcess via reflection (it is not public API),
+# so R8 must not rename or strip it. See issue #100.
+-keep class rikka.shizuku.Shizuku {
+    *** newProcess(java.lang.String[], java.lang.String[], java.lang.String);
+}
