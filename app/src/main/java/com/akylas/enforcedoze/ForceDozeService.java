@@ -322,7 +322,7 @@ public class ForceDozeService extends Service {
         this.unregisterReceiver(localDozeReceiver);
         LocalBroadcastManager.getInstance(this).unregisterReceiver(reloadSettingsReceiver);
         LocalBroadcastManager.getInstance(this).unregisterReceiver(ignoreBatteryResultReceiver);        if (disableMotionSensors) {
-            executeCommand("dumpsys sensorservice enable");
+            runSensorServiceCommand("enable");
         }
         //ensure we exit doze if stopped from background
         exitDoze(getDeviceIdleState());
@@ -547,6 +547,22 @@ public class ForceDozeService extends Service {
         }
     }
 
+    static final String SENSOR_RESTRICT_PLACEHOLDER_PACKAGE = "dummy";
+
+    private void runSensorServiceCommand(String args) {
+        Shell.OnCommandResultListener2 listener = (commandCode, exitCode, stdout, stderr) -> {
+            if (exitCode != 0 || !stderr.isEmpty()) {
+                log("dumpsys sensorservice " + args + " failed, exitCode " + exitCode + ": " + TextUtils.join(" ", stderr));
+            }
+        };
+        String command = "dumpsys sensorservice " + args;
+        if (isSuAvailable || isShizukuAvailable) {
+            executeCommandWithRoot(command, listener);
+        } else {
+            executeCommand(command, listener, false);
+        }
+    }
+
     public void applyDoze() {
         if (Utils.isDeviceRunningOnN()) {
             if (isSuAvailable || isShizukuAvailable) {
@@ -663,11 +679,12 @@ public class ForceDozeService extends Service {
                         public void run() {
                             log("Disabling motion sensors");
                             if (sensorWhitelistPackage.equals("")) {
-                                executeCommand("dumpsys sensorservice restrict");
+                                // sensorservice requires a package argument, otherwise it fails with INVALID_OPERATION
+                                runSensorServiceCommand("restrict " + SENSOR_RESTRICT_PLACEHOLDER_PACKAGE);
                             } else {
                                 log("Package " + sensorWhitelistPackage + " is whitelisted from sensorservice");
                                 log("Note: Packages that get whitelisted are supposed to request sensor access again, if the app doesn't work, email the dev of that app!");
-                                executeCommand("dumpsys sensorservice restrict " + sensorWhitelistPackage);
+                                runSensorServiceCommand("restrict " + sensorWhitelistPackage);
                             }
                         }
                     }, 2000);
@@ -727,7 +744,7 @@ public class ForceDozeService extends Service {
                 @Override
                 public void run() {
                     log("Re-enabling motion sensors");
-                    executeCommand("dumpsys sensorservice enable");
+                    runSensorServiceCommand("enable");
                     autoRotateBrightnessFix();
                 }
             }, 2000);
