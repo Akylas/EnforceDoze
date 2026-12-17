@@ -32,14 +32,28 @@ public class ShizukuHandler {
                 boolean granted = grantResult == PackageManager.PERMISSION_GRANTED;
                 Log.i(TAG, "Shizuku permission result: " + granted);
                 isShizukuAvailable = granted;
-                if (onAvailibilityChangeListener != null) {
-                    onAvailibilityChangeListener.onChange(isShizukuAvailable);
-                }
+                notifyAvailabilityChange();
             };
+
+    private void notifyAvailabilityChange() {
+        if (onAvailibilityChangeListener != null) {
+            onAvailibilityChangeListener.onChange(isShizukuAvailable);
+        }
+    }
 
     private ShizukuHandler(Context context) {
         this.context = context.getApplicationContext();
         checkShizukuAvailability();
+        // The Shizuku binder is delivered asynchronously by ShizukuProvider, so it is often not
+        // there yet when the first check runs (cold start). Re-check once it shows up or dies.
+        Shizuku.addBinderReceivedListener(() -> {
+            checkShizukuAvailability();
+            notifyAvailabilityChange();
+        });
+        Shizuku.addBinderDeadListener(() -> {
+            isShizukuAvailable = false;
+            notifyAvailabilityChange();
+        });
     }
 
     public static synchronized ShizukuHandler getInstance(Context context) {
