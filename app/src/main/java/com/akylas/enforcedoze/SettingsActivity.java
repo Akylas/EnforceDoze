@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.app.TimePickerDialog;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
@@ -34,6 +36,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import android.util.Log;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Toast;
 
 import com.afollestad.materialdialogs.MaterialDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -116,6 +119,19 @@ public class SettingsActivity extends AppCompatActivity {
         boolean isSuAvailable = false;
         boolean isShizukuAvailable = false;
         private ShizukuHandler shizukuHandler;
+
+        private final ActivityResultLauncher<String> backupLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE), uri -> {
+                    if (uri != null) {
+                        backupSettings(uri);
+                    }
+                });
+        private final ActivityResultLauncher<String[]> restoreLauncher = registerForActivityResult(
+                new ActivityResultContracts.OpenDocument(), uri -> {
+                    if (uri != null) {
+                        confirmRestoreSettings(uri);
+                    }
+                });
 
         private void removeIconSpace(PreferenceGroup group) {
             for (int i = 0; i < group.getPreferenceCount(); i++) {
@@ -221,6 +237,15 @@ public class SettingsActivity extends AppCompatActivity {
             SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(getActivity());
             sharedPreferences.registerOnSharedPreferenceChangeListener(this);
             updateCustomDozePeriodsSummary(customDozePeriods, sharedPreferences);
+
+            findPreference("backupSettings").setOnPreferenceClickListener(preference -> {
+                backupLauncher.launch(SettingsBackup.DEFAULT_FILE_NAME);
+                return true;
+            });
+            findPreference("restoreSettings").setOnPreferenceClickListener(preference -> {
+                restoreLauncher.launch(new String[]{SettingsBackup.MIME_TYPE, "text/plain", "application/octet-stream"});
+                return true;
+            });
 
             resetForceDozePref.setOnPreferenceClickListener(preference -> {
                 MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(getActivity());
@@ -571,6 +596,61 @@ public class SettingsActivity extends AppCompatActivity {
 
             }
 
+        }
+
+        private void backupSettings(Uri uri) {
+            Context context = requireContext().getApplicationContext();
+            Tasks.executeInBackground(context, () -> {
+                SettingsBackup.export(context, uri);
+                return true;
+            }, new Completion<Boolean>() {
+                @Override
+                public void onSuccess(Context context, Boolean result) {
+                    Toast.makeText(context, R.string.backup_settings_success, Toast.LENGTH_SHORT).show();
+                }
+
+                @Override
+                public void onError(Context context, Exception e) {
+                    Log.e(TAG, "Error backing up settings: " + e.getMessage());
+                    Toast.makeText(context, context.getString(R.string.backup_settings_error, e.getMessage()), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        private void confirmRestoreSettings(Uri uri) {
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireActivity());
+            builder.setTitle(getString(R.string.restore_settings_setting_title));
+            builder.setMessage(getString(R.string.restore_settings_confirm_text));
+            builder.setPositiveButton(getString(R.string.yes_button_text), (dialogInterface, i) -> {
+                dialogInterface.dismiss();
+                restoreSettings(uri);
+            });
+            builder.setNegativeButton(getString(R.string.no_button_text), (dialogInterface, i) -> dialogInterface.dismiss());
+            builder.show();
+        }
+
+        private void restoreSettings(Uri uri) {
+            Context context = requireContext().getApplicationContext();
+            Tasks.executeInBackground(context, () -> SettingsBackup.restore(context, uri), new Completion<Integer>() {
+                @Override
+                public void onSuccess(Context context, Integer count) {
+                    log("Restored " + count + " settings");
+                    if (Utils.isMyServiceRunning(ForceDozeService.class, context)) {
+                        LocalBroadcastManager.getInstance(context).sendBroadcast(new Intent("reload-settings"));
+                    }
+                    Toast.makeText(context, context.getString(R.string.restore_settings_success, count), Toast.LENGTH_SHORT).show();
+                    if (getActivity() != null) {
+                        // rebuild the preference screen with the restored values
+                        getActivity().recreate();
+                    }
+                }
+
+                @Override
+                public void onError(Context context, Exception e) {
+                    Log.e(TAG, "Error restoring settings: " + e.getMessage());
+                    Toast.makeText(context, context.getString(R.string.restore_settings_error, e.getMessage()), Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         public void resetForceDoze() {
