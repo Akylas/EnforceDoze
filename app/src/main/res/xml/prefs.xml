@@ -201,6 +201,14 @@
             android:summary="@string/disable_logcat_setting_summary"
             android:title="@string/disable_logcat_setting_title" />
         <Preference
+            android:key="backupSettings"
+            android:summary="@string/backup_settings_setting_summary"
+            android:title="@string/backup_settings_setting_title" />
+        <Preference
+            android:key="restoreSettings"
+            android:summary="@string/restore_settings_setting_summary"
+            android:title="@string/restore_settings_setting_title" />
+        <Preference
             android:key="resetForceDoze"
             android:summary="@string/reset_forcedoze_setting_summary"
             android:title="@string/reset_forcedoze_setting_title" />

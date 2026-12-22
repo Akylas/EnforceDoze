@@ -73,6 +73,15 @@
     <string name="custom_doze_period_same_time_error">Start and end times must be different.</string>
     <string name="whitelist_apps_setting_summary">Whitelist apps from Doze mode</string>
     <string name="whitelist_apps_setting_text">Whitelist apps</string>
+    <string name="backup_settings_setting_title">Backup settings</string>
+    <string name="backup_settings_setting_summary">Save settings, Doze tunables and block lists to a file</string>
+    <string name="restore_settings_setting_title">Restore settings</string>
+    <string name="restore_settings_setting_summary">Load settings, Doze tunables and block lists from a backup file</string>
+    <string name="backup_settings_success">Settings saved</string>
+    <string name="backup_settings_error">Unable to save settings: %1$s</string>
+    <string name="restore_settings_confirm_text">This replaces your current settings with the ones from the backup file. Continue?</string>
+    <string name="restore_settings_success">Settings restored (%1$d)</string>
+    <string name="restore_settings_error">Unable to restore settings: %1$s</string>
     <string name="reset_forcedoze_setting_summary">Reset EnforceDoze to the default state</string>
     <string name="reset_forcedoze_setting_title">Reset EnforceDoze</string>
     <string name="clear_doze_stats_setting_summary">Clear Doze battery stats</string>
