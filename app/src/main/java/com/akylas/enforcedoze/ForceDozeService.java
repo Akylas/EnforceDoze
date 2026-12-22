@@ -1413,7 +1413,9 @@ public class ForceDozeService extends Service {
             disableWiFi();
         }
 
-        if (turnOffDataInDoze && wasMobileDataTurnedOn && (ignoreIfHotspot || !wasHotSpotTurnedOn) && (packageName == null || wasWiFiTurnedOn)) {
+        // When media is playing, WiFi is kept on; only cut mobile data if WiFi can really carry the stream,
+        // otherwise the music would lose its only working connection (e.g. WiFi on but disconnected / no internet).
+        if (turnOffDataInDoze && wasMobileDataTurnedOn && (ignoreIfHotspot || !wasHotSpotTurnedOn) && (packageName == null || Utils.isWiFiConnectedWithInternet(context))) {
             log("Disabling mobile data");
             disableMobileData();
         }
