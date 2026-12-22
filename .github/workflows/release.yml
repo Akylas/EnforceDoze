@@ -129,13 +129,17 @@ jobs:
         run: |
           echo "VERSION_STR=${{env.NEW_VERSION}}.${{env.NEW_VERSION_CODE}}"  >> $GITHUB_ENV
 
+      # inline replacement for the deleted Swisyn/android-version-generator-actions
       - name: Bump version
-        uses: Swisyn/android-version-generator-actions@v1.5
         if: github.event.inputs.release_type != 'none'
-        with:
-          gradlePath: app/build.gradle # or app/build.gradle.kts 
-          versionCode: ${{env.NEW_VERSION_CODE}}
-          versionName: ${{env.NEW_VERSION}}
+        env:
+          GRADLE_PATH: app/build.gradle # or app/build.gradle.kts
+        run: |
+          sed -i -E \
+            -e "s/^([[:space:]]*versionCode[[:space:]]+)[0-9]+/\1${NEW_VERSION_CODE}/" \
+            -e "s/^([[:space:]]*versionName[[:space:]]+)\"[^\"]*\"/\1\"${NEW_VERSION}\"/" \
+            "$GRADLE_PATH"
+          grep -nE "versionCode|versionName" "$GRADLE_PATH"
 
       - name: Run shell prepare script
         if: ${{ hashFiles('scripts/ci.prepare.sh') != '' }}
