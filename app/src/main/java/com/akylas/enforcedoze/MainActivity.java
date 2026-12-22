@@ -27,6 +27,7 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -36,11 +37,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 
 import android.text.SpannableString;
-import android.text.method.ScrollingMovementMethod;
 import android.util.Log;
 import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.widget.CompoundButton;
 import android.widget.TextView;
@@ -75,12 +73,12 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
     boolean isDumpPermGranted = false;
     boolean isWriteSecureSettingsPermGranted = false;
     boolean ignoreLockscreenTimeout = true;
-//    boolean showDonateDevDialog = true;
     SwitchCompat toggleForceDozeSwitch;
     MaterialDialog progressDialog = null;
     TextView textViewStatus;
     CoordinatorLayout coordinatorLayout;
     ShizukuHandler shizukuHandler;
+    MaterialButton btnEnableDozeUnsupported;
 
     private static void log(String message) {
         logToLogcat(TAG, message);
@@ -97,7 +95,26 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         } else {
             textViewStatus.setText(R.string.service_inactive);
         }
+        updateHeroCard();
     }
+
+    // active service gets the primary tone, everything else the quieter secondary one
+    private void updateHeroCard() {
+        com.google.android.material.card.MaterialCardView hero = findViewById(R.id.heroCard);
+        if (hero == null) return;
+        int containerAttr = serviceEnabled ? com.google.android.material.R.attr.colorPrimaryContainer : com.google.android.material.R.attr.colorSecondaryContainer;
+        int onContainerAttr = serviceEnabled ? com.google.android.material.R.attr.colorOnPrimaryContainer : com.google.android.material.R.attr.colorOnSecondaryContainer;
+        hero.setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(this, containerAttr, 0));
+        int onContainer = com.google.android.material.color.MaterialColors.getColor(this, onContainerAttr, 0);
+        textViewStatus.setTextColor(onContainer);
+        toggleForceDozeSwitch.setTextColor(onContainer);
+    }
+
+    private void showRootBanner() {
+        findViewById(R.id.rootBanner).setVisibility(android.view.View.VISIBLE);
+        findViewById(R.id.btnRootWorkaround).setOnClickListener(v -> showRootWorkaroundInstructions());
+    }
+
     private void updateToggleEnabled() {
         serviceEnabled = settings.getBoolean("serviceEnabled", false);
         toggleForceDozeSwitch.setOnCheckedChangeListener(null);
@@ -123,7 +140,6 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         CustomTabs.with(getApplicationContext()).warm();
         settings = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
         isDozeEnabledByOEM = Utils.checkForAutoPowerModesFlag();
-//        showDonateDevDialog = settings.getBoolean("showDonateDevDialog2", true);
         isDozeDisabled = settings.getBoolean("isDozeDisabled", false);
         isSuAvailable = settings.getBoolean("isSuAvailable", false);
         ignoreLockscreenTimeout = settings.getBoolean("ignoreLockscreenTimeout", true);
@@ -133,8 +149,26 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         textViewStatus = (TextView) findViewById(R.id.textView2);
         updateStateFromTile = new UpdateForceDozeEnabledState();
         LocalBroadcastManager.getInstance(this).registerReceiver(updateStateFromTile, new IntentFilter("update-state-from-tile"));
-        ((TextView) findViewById(R.id.textView)).setMovementMethod(new ScrollingMovementMethod());
         toggleForceDozeSwitch.setOnCheckedChangeListener(null);
+
+        // Wire action buttons
+        findViewById(R.id.btnSettings).setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, SettingsActivity.class)));
+        findViewById(R.id.btnDozeTunables).setOnClickListener(v -> showDozeTunablesActivity());
+        findViewById(R.id.btnMoreInfo).setOnClickListener(v -> showMoreInfoDialog());
+        findViewById(R.id.btnBatteryStats).setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, DozeBatteryStatsActivity.class)));
+        btnEnableDozeUnsupported = findViewById(R.id.btnEnableDozeUnsupported);
+        btnEnableDozeUnsupported.setOnClickListener(v -> showEnableDozeOnUnsupportedDeviceDialog());
+        updateEnableDozeUnsupportedButton();
+
+        TextView infoText = findViewById(R.id.textView);
+        View infoCard = findViewById(R.id.infoCard);
+        infoCard.setContentDescription(getString(R.string.info_card_expand_hint));
+        infoCard.setOnClickListener(v -> {
+            boolean collapsed = infoText.getMaxLines() != Integer.MAX_VALUE;
+            infoText.setMaxLines(collapsed ? Integer.MAX_VALUE : 3);
+        });
 
         if (!Utils.isPostNotificationPermissionGranted(this)) {
             requestNotificationPermission();
@@ -238,7 +272,9 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                         progressDialog.dismiss();
                     }
                     isSuAvailable = result;
+                    updateEnableDozeUnsupportedButton();
                     log("SU available: " + Boolean.toString(result));
+                    findViewById(R.id.rootBanner).setVisibility(isSuAvailable ? View.GONE : View.VISIBLE);
                     if (isSuAvailable) {
                         log("Phone is rooted and SU permission granted");
                         editor = settings.edit();
@@ -280,18 +316,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                         editor = settings.edit();
                         editor.putBoolean("isSuAvailable", false);
                         editor.apply();
-                        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                        builder.setTitle(getString(R.string.error_text));
-                        builder.setMessage(getString(R.string.root_workaround_text));
-                        builder.setPositiveButton(getString(R.string.close_button_text), null);
-                        builder.setNegativeButton(getString(R.string.root_workaround_button_text), new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface dialogInterface, int i) {
-                                dialogInterface.dismiss();
-                                showRootWorkaroundInstructions();
-                            }
-                        });
-                        builder.show();
+                        showRootBanner();
                     }
                 }
 
@@ -305,18 +330,7 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
                     editor = settings.edit();
                     editor.putBoolean("isSuAvailable", false);
                     editor.apply();
-                    MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                    builder.setTitle(getString(R.string.error_text));
-                    builder.setMessage(getString(R.string.root_workaround_text));
-                    builder.setPositiveButton(getString(R.string.close_button_text), null);
-                    builder.setNegativeButton(getString(R.string.root_workaround_button_text), new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialogInterface, int i) {
-                            dialogInterface.dismiss();
-                            showRootWorkaroundInstructions();
-                        }
-                    });
-                    builder.show();
+                    showRootBanner();
                 }
             });
             }
@@ -344,6 +358,8 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         if (settings != null) {
             settings.registerOnSharedPreferenceChangeListener(this);
         }
+        isDumpPermGranted = Utils.isDumpPermissionGranted(getApplicationContext());
+        updateEnableDozeUnsupportedButton();
         updateToggleState();
         // Show disabled notification if EnforceDoze is disabled
         if (!serviceEnabled) {
@@ -472,40 +488,10 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
 //        }
     }
 
-    @Override
-    public boolean onPrepareOptionsMenu(Menu menu) {
-        isDumpPermGranted = Utils.isDumpPermissionGranted(getApplicationContext());
-
-        if (isDozeEnabledByOEM || (Utils.isDeviceRunningOnN() && !isSuAvailable)) {
-            menu.getItem(2).setVisible(false);
-        }
-
-        return super.onPrepareOptionsMenu(menu);
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-        if (id == R.id.action_toggle_doze) {
-            showEnableDozeOnUnsupportedDeviceDialog();
-        } else if (id == R.id.action_donate_dev) {
-            openDonatePage();
-        } else if (id == R.id.action_doze_batterystats) {
-            startActivity(new Intent(MainActivity.this, DozeBatteryStatsActivity.class));
-        } else if (id == R.id.action_app_settings) {
-            startActivity(new Intent(MainActivity.this, SettingsActivity.class));
-        } else if (id == R.id.action_doze_more_info) {
-            showMoreInfoDialog();
-        } else if (id == R.id.action_show_doze_tunables) {
-            showDozeTunablesActivity();
-        }
-        return super.onOptionsItemSelected(item);
+    private void updateEnableDozeUnsupportedButton() {
+        if (btnEnableDozeUnsupported == null) return;
+        boolean unsupported = !isDozeEnabledByOEM && !(Utils.isDeviceRunningOnN() && !isSuAvailable);
+        btnEnableDozeUnsupported.setVisibility(unsupported ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     @Override
@@ -561,15 +547,6 @@ public class MainActivity extends AppCompatActivity implements CompoundButton.On
         } else {
             startActivity(new Intent(MainActivity.this, DozeTunablesActivity.class));
         }
-    }
-
-    public void openDonatePage() {
-        CustomTabs.with(getApplicationContext())
-                .setStyle(new CustomTabs.Style(getApplicationContext())
-                        .setShowTitle(true)
-                        .setExitAnimation(android.R.anim.slide_in_left, android.R.anim.slide_out_right)
-                        .setToolbarColor(R.color.colorPrimary))
-                .openUrl("https://github.com/farfromrefug", this);
     }
 
     public void showEnableDozeOnUnsupportedDeviceDialog() {

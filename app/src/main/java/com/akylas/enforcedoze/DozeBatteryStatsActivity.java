@@ -6,12 +6,10 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
 
 import androidx.appcompat.widget.Toolbar;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
@@ -109,47 +107,81 @@ public class DozeBatteryStatsActivity extends AppCompatActivity {
                 editor.apply();
             }
 
-//            if ((sortedDozeUsageStats.size() & 1) == 0) {
-                int count = sortedDozeUsageStats.size();
-                for (int i = 0; i < count - 1; ) {
-                    String[] exit_data = sortedDozeUsageStats.get(i).split(",");
-                    log("Exit data : [" + Arrays.toString(exit_data) + "]");
-                    String[] enter_data = sortedDozeUsageStats.get(i + 1).split(",");
-                    log("Enter data: [" + Arrays.toString(enter_data) + "]");
+            ArrayList<DozeStatsCard> sessions = new ArrayList<>();
+            int count = sortedDozeUsageStats.size();
+            for (int i = 0; i < count - 1; ) {
+                String[] exit_data = sortedDozeUsageStats.get(i).split(",");
+                log("Exit data : [" + Arrays.toString(exit_data) + "]");
+                String[] enter_data = sortedDozeUsageStats.get(i + 1).split(",");
+                log("Enter data: [" + Arrays.toString(enter_data) + "]");
 
-                    if (enter_data[2].equals("ENTER") && exit_data[2].equals("EXIT")) {
-                        DozeStatsCard card = new DozeStatsCard(
-                                "Doze Session",
-                                "Start Time: " + Utils.getDateCurrentTimeZone(Long.valueOf(enter_data[0])) +
-                                        "\nEnd Time: " + Utils.getDateCurrentTimeZone(Long.valueOf(exit_data[0])) +
-                                        "\nTime spent: " + Utils.timeSpentString(Long.valueOf(enter_data[0]), Long.valueOf(exit_data[0])) +
-                                        "\nBattery used: " + (Float.valueOf(enter_data[1]).intValue() - Float.valueOf(exit_data[1]).intValue() + "%"),
-                                returnDrawableBattery(Float.valueOf(enter_data[1]).intValue() - Float.valueOf(exit_data[1]).intValue())
-                        );
-                        adapter.addCard(card);
-                        i = i + 2;
-                    } else if (enter_data[2].equals("ENTER_MAINTENANCE") && exit_data[2].equals("EXIT_MAINTENANCE")) {
-                        DozeStatsCard card = new DozeStatsCard(
-                                "Doze Session (Maintenance)",
-                                "Start Time: " + Utils.getDateCurrentTimeZone(Long.valueOf(enter_data[0])) +
-                                        "\nEnd Time: " + Utils.getDateCurrentTimeZone(Long.valueOf(exit_data[0])) +
-                                        "\nTime spent: " + Utils.timeSpentString(Long.valueOf(enter_data[0]), Long.valueOf(exit_data[0])) +
-                                        "\nBattery used: " + (Integer.valueOf(enter_data[1]) - Integer.valueOf(exit_data[1]) + "%"),
-                                returnDrawableBattery(Float.valueOf(enter_data[1]).intValue() - Float.valueOf(exit_data[1]).intValue())
-                        );
-                        adapter.addCard(card);
-                        i = i + 2;
-                    } else {
-                        i = i + 1;
-                    }
+                boolean doze = enter_data[2].equals("ENTER") && exit_data[2].equals("EXIT");
+                boolean maintenance = enter_data[2].equals("ENTER_MAINTENANCE") && exit_data[2].equals("EXIT_MAINTENANCE");
+                if (doze || maintenance) {
+                    sessions.add(DozeStatsCard.session(
+                            Long.parseLong(enter_data[0]),
+                            Long.parseLong(exit_data[0]),
+                            Float.valueOf(enter_data[1]).intValue() - Float.valueOf(exit_data[1]).intValue(),
+                            maintenance));
+                    i = i + 2;
+                } else {
+                    i = i + 1;
                 }
-//            } else {
-//                log("Missing log entries, redirecting users to old stats activity");
-//                startActivity(new Intent(this, DozeStatsActivity.class));
-//                finish();
-//            }
+            }
+            addSessionsToAdapter(sessions);
             mListView.scrollToPosition(0);
         }
+        updateEmptyState();
+    }
+
+    private void addSessionsToAdapter(ArrayList<DozeStatsCard> sessions) {
+        if (sessions.isEmpty()) {
+            return;
+        }
+        long totalMs = 0;
+        int totalDrain = 0;
+        int dozeSessions = 0;
+        for (DozeStatsCard session : sessions) {
+            if (!session.maintenance) {
+                totalMs += session.endMs - session.startMs;
+                totalDrain += session.drain;
+                dozeSessions++;
+            }
+        }
+        double hours = totalMs / 3600000.0;
+        String drainPerHour = hours >= 1.0 / 60 ? String.format(java.util.Locale.getDefault(), "%.1f%%", totalDrain / hours) : "–";
+        adapter.addCard(DozeStatsCard.summary(DozeStatsAdapter.formatDuration(this, totalMs), String.valueOf(dozeSessions), drainPerHour));
+
+        long lastDay = -1;
+        for (DozeStatsCard session : sessions) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(session.startMs);
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            cal.set(java.util.Calendar.MINUTE, 0);
+            cal.set(java.util.Calendar.SECOND, 0);
+            cal.set(java.util.Calendar.MILLISECOND, 0);
+            long day = cal.getTimeInMillis();
+            if (day != lastDay) {
+                lastDay = day;
+                adapter.addCard(DozeStatsCard.day(formatDay(day)));
+            }
+            adapter.addCard(session);
+        }
+    }
+
+    private String formatDay(long dayStartMs) {
+        if (android.text.format.DateUtils.isToday(dayStartMs)) {
+            return getString(R.string.stats_day_today);
+        }
+        if (android.text.format.DateUtils.isToday(dayStartMs + android.text.format.DateUtils.DAY_IN_MILLIS)) {
+            return getString(R.string.stats_day_yesterday);
+        }
+        return android.text.format.DateUtils.formatDateTime(this, dayStartMs,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE | android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY | android.text.format.DateUtils.FORMAT_ABBREV_ALL);
+    }
+
+    private void updateEmptyState() {
+        findViewById(R.id.emptyView).setVisibility(adapter.getItemCount() == 0 ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     @Override
@@ -187,10 +219,6 @@ public class DozeBatteryStatsActivity extends AppCompatActivity {
         builder.show();
     }
 
-    public Drawable returnDrawableBattery(int bUsage) {
-        return (bUsage >= 3) ? ContextCompat.getDrawable(getApplicationContext(), R.drawable.ic_battery_alert_black_48dp) : ContextCompat.getDrawable(getApplicationContext(), R.drawable.ic_battery_charging_full_black_48dp);
-    }
-
     public void clearStats() {
         progressDialog = new MaterialDialog.Builder(this)
                 .title(getString(R.string.please_wait_text))
@@ -220,6 +248,7 @@ public class DozeBatteryStatsActivity extends AppCompatActivity {
                         LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
                     }
                     adapter.clearAll();
+                    updateEmptyState();
                     MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
                     builder.setTitle(getString(R.string.cleared_text));
                     builder.setMessage(getString(R.string.doze_battery_stats_clear_msg));

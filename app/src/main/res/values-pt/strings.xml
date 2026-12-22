@@ -4,7 +4,7 @@
     <string name="service_active">O serviço EnforceDoze está ativo</string>
     <string name="service_inactive">O serviço EnforceDoze está inativo</string>
     <string name="service_disabled">O serviço EnforceDoze está desativado</string>
-    <string name="root_workaround_text">Permissões de SU negadas ou indisponíveis! Se não sabe como ativar o modo de superusuário pressione \'Modo alternativo\' para obter instruções de como ativar pelo modo sem root</string>
+    <string name="root_workaround_text">Permissões de SU negadas ou indisponíveis! Se não sabe como ativar o modo de superutilizador pressione \'Modo alternativo\' para obter instruções de como ativar pelo modo sem root</string>
     <string name="root_workaround_button_text">Modo alternativo</string>
     <string name="close_button_text">Fechar</string>
     <string name="lockscreen_timeout_snackbar_text">O tempo de espera para o bloqueio do ecrã está muito alto!</string>
@@ -64,7 +64,7 @@
     <string name="about_forcedoze_setting_title">Sobre EnforceDoze</string>
     <string name="about_app_opensrc_text">EnforceDoze para Android foi criado utilizando software de código aberto:</string>
     <string name="loading_whitelisted_packages">A carregar a lista branca de pacotes ...</string>
-    <string name="su_perm_denied_msg">Permissões de Superusuário negadas ou indisponíveis!</string>
+    <string name="su_perm_denied_msg">Permissões de SU negadas ou indisponíveis!</string>
     <string name="auto_rotate_brightness_fix_dialog_title">Fix para rotação automática e brilho automático</string>
     <string name="auto_rotate_brightness_fix_dialog_text">EnforceDoze precisa de permissão para modificar as configurações de rotação automática e brilho automático do seu dispositivo para usar esta opção. Pressione \'Permitir\' para dar permissão ou pressione \'Cancelar\' para recusar</string>
     <string name="authorize_button_text">Permitir</string>

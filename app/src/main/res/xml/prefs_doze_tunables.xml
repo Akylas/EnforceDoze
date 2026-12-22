@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" android:key="tunablesPreferenceScreen" android:iconSpaceReserved="false">
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:key="tunablesPreferenceScreen"
+    android:iconSpaceReserved="false">
+    <Preference
+        android:key="tunablesNoRootBanner"
+        android:selectable="false"
+        android:iconSpaceReserved="false"
+        android:title="@string/tunables_no_root_banner_title"
+        android:summary="@string/tunables_su_not_available_error_text"
+        app:isPreferenceVisible="false" />
     <PreferenceCategory android:title="Light Doze tunables" android:key="lightDozeSettings">
         <EditTextPreference
             android:defaultValue="300000"

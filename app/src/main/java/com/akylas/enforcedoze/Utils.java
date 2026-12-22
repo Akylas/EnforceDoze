@@ -18,6 +18,8 @@ import android.content.res.Resources;
 import android.hardware.display.DisplayManager;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -424,6 +426,27 @@ public class Utils {
     public static boolean isWiFiEnabled(Context context) {
         WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         return wifi.isWifiEnabled();
+    }
+    /**
+     * True only if WiFi is connected AND validated (actually reaches the internet).
+     * isWiFiEnabled() is not enough: WiFi can be on but disconnected, or connected to a
+     * captive portal / train WiFi without internet.
+     */
+    public static boolean isWiFiConnectedWithInternet(Context context) {
+        ConnectivityManager conMgr = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (conMgr == null) {
+            return false;
+        }
+        for (Network network : conMgr.getAllNetworks()) {
+            NetworkCapabilities caps = conMgr.getNetworkCapabilities(network);
+            if (caps != null
+                    && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                return true;
+            }
+        }
+        return false;
     }
     public static boolean isBatterSaverEnabled(ContentResolver contentResolver) {
         return Settings.Global.getInt(contentResolver, "low_power", 0) >= 1;

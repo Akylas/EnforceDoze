@@ -245,56 +245,13 @@ public class DozeTunablesActivity extends AppCompatActivity {
                 return;
             }
 
-            if (!preferences.getBoolean("isSuAvailable", false)) {
-                grantPermProgDialog = new MaterialDialog.Builder(getActivity())
-                        .title(getString(R.string.please_wait_text))
-                        .cancelable(false)
-                        .autoDismiss(false)
-                        .content(getString(R.string.requesting_su_access_text))
-                        .progress(true, 0)
-                        .show();
-                log("Check if SU is available, and request SU permission if it is");
-                Tasks.executeInBackground(getActivity(), new BackgroundWork<Boolean>() {
-                    @Override
-                    public Boolean doInBackground() throws Exception {
-                        return Shell.SU.available();
-                    }
-                }, new Completion<Boolean>() {
-                    @Override
-                    public void onSuccess(Context context, Boolean result) {
-                        if (grantPermProgDialog != null) {
-                            grantPermProgDialog.dismiss();
-                        }
-                        isSuAvailable = result;
-                        suAvailable = isSuAvailable;
-                        log("SU available: " + Boolean.toString(result));
-                        if (isSuAvailable) {
-                            log("Phone is rooted and SU permission granted");
-                            if (!Utils.isSecureSettingsPermissionGranted(getActivity())) {
-                                executeCommand("pm grant com.akylas.enforcedoze android.permission.WRITE_SECURE_SETTINGS");
-                            }
-                        } else {
-                            log("SU permission denied or not available");
-                            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
-                            builder.setTitle(getString(R.string.error_text));
-                            builder.setMessage(getString(R.string.tunables_su_not_available_error_text));
-                            builder.setPositiveButton(getString(R.string.okay_button_text), new DialogInterface.OnClickListener() {
-                                @Override
-                                public void onClick(DialogInterface dialogInterface, int i) {
-                                    dialogInterface.dismiss();
-                                }
-                            });
-                            builder.show();
-                        }
-                    }
-
-                    @Override
-                    public void onError(Context context, Exception e) {
-                        Log.e(TAG, "Error querying SU: " + e.getMessage());
-                    }
-                });
-            } else {
-                suAvailable = true;
+            // the main screen already probed root on launch; reuse its result instead of
+            // asking again and interrupting with a blocking alert
+            suAvailable = preferences.getBoolean("isSuAvailable", false);
+            isSuAvailable = suAvailable;
+            Preference noRootBanner = findPreference("tunablesNoRootBanner");
+            if (noRootBanner != null) {
+                noRootBanner.setVisible(!suAvailable);
             }
         }
 
