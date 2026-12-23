@@ -677,6 +677,11 @@ public class ForceDozeService extends Service {
                     disableSensorsTimer.schedule(new TimerTask() {
                         @Override
                         public void run() {
+                            if (Utils.isScreenOn(context)) {
+                                // user woke the device during the delay, restricting now would never be undone
+                                log("Screen turned on before motion sensors were disabled, skipping");
+                                return;
+                            }
                             log("Disabling motion sensors");
                             if (sensorWhitelistPackage.equals("")) {
                                 // sensorservice requires a package argument, otherwise it fails with INVALID_OPERATION
@@ -739,12 +744,15 @@ public class ForceDozeService extends Service {
         reEnableBlockedAppsAndNotifications();
 
         if (disableMotionSensors) {
+            // a pending restrict must not fire after (and override) the enable below
+            disableSensorsTimer.cancel();
+            // restricted sensors can keep the screen from waking, so enable them right away
+            log("Re-enabling motion sensors");
+            runSensorServiceCommand("enable");
             enableSensorsTimer = new Timer();
             enableSensorsTimer.schedule(new TimerTask() {
                 @Override
                 public void run() {
-                    log("Re-enabling motion sensors");
-                    runSensorServiceCommand("enable");
                     autoRotateBrightnessFix();
                 }
             }, 2000);
