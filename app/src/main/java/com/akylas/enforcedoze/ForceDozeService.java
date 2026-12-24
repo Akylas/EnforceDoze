@@ -74,7 +74,10 @@ public class ForceDozeService extends Service {
     boolean isShizukuAvailable = false;
     ShizukuHandler shizukuHandler;
     boolean disableWhenCharging = true;
-    boolean disableMotionSensors = true;
+    boolean disableMotionSensors = false;
+    // set while 'dumpsys sensorservice restrict' is in effect, guarded by sensorLock
+    boolean motionSensorsRestricted = false;
+    final Object sensorLock = new Object();
     boolean useAutoRotateAndBrightnessFix = false;
     boolean showPersistentNotif = false;
     boolean ignoreLockscreenTimeout = false;
@@ -241,7 +244,7 @@ public class ForceDozeService extends Service {
         dozeEnterDelay = getDefaultSharedPreferences(getApplicationContext()).getInt("dozeEnterDelay", 0);
         useAutoRotateAndBrightnessFix = getDefaultSharedPreferences(getApplicationContext()).getBoolean("autoRotateAndBrightnessFix", false);
         sensorWhitelistPackage = getDefaultSharedPreferences(getApplicationContext()).getString("sensorWhitelistPackage", "");
-        disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", true);
+        disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", false);
         disableStats = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableStats", false);
         disableLogcat = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableLogcat", false);
         disableWhenCharging = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableWhenCharging", true);
@@ -410,7 +413,7 @@ public class ForceDozeService extends Service {
         log("useAutoRotateAndBrightnessFix: " + useAutoRotateAndBrightnessFix);
         sensorWhitelistPackage = getDefaultSharedPreferences(getApplicationContext()).getString("sensorWhitelistPackage", "");
         log("sensorWhitelistPackage: " + sensorWhitelistPackage);
-        disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", true);
+        disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", false);
         log("disableMotionSensors: " + disableMotionSensors);
         disableStats = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableStats", false);
         log("disableStats: " + disableStats);
@@ -563,6 +566,23 @@ public class ForceDozeService extends Service {
         }
     }
 
+    /**
+     * Undo 'dumpsys sensorservice restrict' if it is (or is about to be) in effect.
+     * Restrict also cuts system clients such as tap-to-wake and auto-brightness, so this must run
+     * whenever the screen turns on, whatever Doze state we last saw.
+     */
+    private void restoreMotionSensors() {
+        synchronized (sensorLock) {
+            // a pending restrict must not fire after (and override) the enable below
+            disableSensorsTimer.cancel();
+            if (motionSensorsRestricted) {
+                log("Re-enabling motion sensors");
+                motionSensorsRestricted = false;
+                runSensorServiceCommand("enable");
+            }
+        }
+    }
+
     public void applyDoze() {
         if (Utils.isDeviceRunningOnN()) {
             if (isSuAvailable || isShizukuAvailable) {
@@ -677,19 +697,22 @@ public class ForceDozeService extends Service {
                     disableSensorsTimer.schedule(new TimerTask() {
                         @Override
                         public void run() {
-                            if (Utils.isScreenOn(context)) {
-                                // user woke the device during the delay, restricting now would never be undone
-                                log("Screen turned on before motion sensors were disabled, skipping");
-                                return;
-                            }
-                            log("Disabling motion sensors");
-                            if (sensorWhitelistPackage.equals("")) {
-                                // sensorservice requires a package argument, otherwise it fails with INVALID_OPERATION
-                                runSensorServiceCommand("restrict " + SENSOR_RESTRICT_PLACEHOLDER_PACKAGE);
-                            } else {
-                                log("Package " + sensorWhitelistPackage + " is whitelisted from sensorservice");
-                                log("Note: Packages that get whitelisted are supposed to request sensor access again, if the app doesn't work, email the dev of that app!");
-                                runSensorServiceCommand("restrict " + sensorWhitelistPackage);
+                            synchronized (sensorLock) {
+                                if (Utils.isScreenOn(context)) {
+                                    // user woke the device during the delay, restricting now would never be undone
+                                    log("Screen turned on before motion sensors were disabled, skipping");
+                                    return;
+                                }
+                                log("Disabling motion sensors");
+                                motionSensorsRestricted = true;
+                                if (sensorWhitelistPackage.equals("")) {
+                                    // sensorservice requires a package argument, otherwise it fails with INVALID_OPERATION
+                                    runSensorServiceCommand("restrict " + SENSOR_RESTRICT_PLACEHOLDER_PACKAGE);
+                                } else {
+                                    log("Package " + sensorWhitelistPackage + " is whitelisted from sensorservice");
+                                    log("Note: Packages that get whitelisted are supposed to request sensor access again, if the app doesn't work, email the dev of that app!");
+                                    runSensorServiceCommand("restrict " + sensorWhitelistPackage);
+                                }
                             }
                         }
                     }, 2000);
@@ -743,12 +766,8 @@ public class ForceDozeService extends Service {
 
         reEnableBlockedAppsAndNotifications();
 
+        restoreMotionSensors();
         if (disableMotionSensors) {
-            // a pending restrict must not fire after (and override) the enable below
-            disableSensorsTimer.cancel();
-            // restricted sensors can keep the screen from waking, so enable them right away
-            log("Re-enabling motion sensors");
-            runSensorServiceCommand("enable");
             enableSensorsTimer = new Timer();
             enableSensorsTimer.schedule(new TimerTask() {
                 @Override
@@ -1507,6 +1526,10 @@ public class ForceDozeService extends Service {
     public void handleScreenOn(Context context, int time, int delay) {
         log("handleScreenOn");
         log("Last known Doze state: " + lastKnownState);
+
+        // lastKnownState can be stale (e.g. overwritten by an early ACTION_DEVICE_IDLE_MODE_CHANGED),
+        // so don't rely on exitDoze() having run to get the sensors back
+        restoreMotionSensors();
 
         if (tempWakeLock != null) {
             if (tempWakeLock.isHeld()) {
