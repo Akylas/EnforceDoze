@@ -88,7 +88,7 @@
                 android:summary="@string/ignore_current_app_setting_summary"
                 android:title="@string/ignore_current_app_setting_title" />
             <SwitchPreferenceCompat
-                android:defaultValue="true"
+                android:defaultValue="false"
                 android:key="disableMotionSensors"
                 android:summary="@string/disable_motion_sensors_setting_summary"
                 android:title="@string/disable_motion_sensors_setting_title" />

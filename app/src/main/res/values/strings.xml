@@ -38,7 +38,7 @@
     <string name="force_doze_info">EnforceDoze enables Doze the moment you turn off your screen. It also disables motion sensing so Doze doesn\'t accidentally deactivate unless it\'s time to execute maintenance jobs, making battery savings much higher than standard Doze functionality</string>
     <string name="hi_text">Hi!</string>
     <string name="disable_motion_sensors_setting_title">Disable motion sensors on screen off</string>
-    <string name="disable_motion_sensors_setting_summary">Disable device motion sensors when the device goes into Doze mode</string>
+    <string name="disable_motion_sensors_setting_summary">Disable device motion sensors when the device goes into Doze mode. This also disables system sensors such as tap-to-wake and auto-brightness until the screen turns on</string>
     <string name="disable_all_sensors_setting_title">Disable all sensors on screen off</string>
     <string name="disable_all_sensors_setting_summary">Disable seall sensors when the device goes into Doze mode (motion, camera...)</string>
     <string name="enable_battery_saver_setting_title">Turn on Battery Saver on screen off</string>
