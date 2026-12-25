@@ -589,10 +589,13 @@ public class ForceDozeService extends Service {
         }
     }
 
-    // Android 16+ "quick doze": lets the mode manager keep Doze active when the device moves, so
-    // sensorservice does not have to be restricted. use_mode_manager must be in device_idle_constants
-    // (appended, not overwritten, as the user or the system may have other values there).
-    static final int QUICK_DOZE_MIN_SDK = 36;
+    // "Quick doze" (DeviceIdleController): while it is active motion does not take the device out of
+    // idle (handleMotionDetectedLocked), so sensorservice does not have to be restricted. It must be
+    // requested before entering idle, and use_mode_manager must be in device_idle_constants for the
+    // request to count (appended, not overwritten, as the user or the system may have other values).
+    // The force-modemanager-quickdoze command is in every Android 15 build and in Android 14 QPR
+    // builds only, so 15 is the first version to rely on.
+    static final int QUICK_DOZE_MIN_SDK = Build.VERSION_CODES.VANILLA_ICE_CREAM;
     static final String QUICK_DOZE_ENABLE_MODE_MANAGER =
             "c=$(settings get global device_idle_constants); "
                     + "case \",$c,\" in *,use_mode_manager=true,*) ;; "
