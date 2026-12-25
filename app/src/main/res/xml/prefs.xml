@@ -134,6 +134,11 @@
                 android:title="@string/disable_all_sensors_setting_title" />
             <SwitchPreferenceCompat
                 android:defaultValue="false"
+                android:key="useQuickDoze"
+                android:summary="@string/quick_doze_setting_summary"
+                android:title="@string/quick_doze_setting_title" />
+            <SwitchPreferenceCompat
+                android:defaultValue="false"
                 android:key="turnOffBiometricsInDoze"
                 android:summary="@string/disable_biometrics_setting_summary"
                 android:title="@string/disable_biometrics_setting_title" />
