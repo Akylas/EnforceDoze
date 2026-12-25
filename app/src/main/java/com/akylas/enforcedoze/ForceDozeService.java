@@ -553,9 +553,16 @@ public class ForceDozeService extends Service {
     static final String SENSOR_RESTRICT_PLACEHOLDER_PACKAGE = "dummy";
 
     private void runSensorServiceCommand(String args) {
+        runSensorServiceCommand(args, null);
+    }
+
+    private void runSensorServiceCommand(String args, Runnable onDone) {
         Shell.OnCommandResultListener2 listener = (commandCode, exitCode, stdout, stderr) -> {
             if (exitCode != 0 || !stderr.isEmpty()) {
                 log("dumpsys sensorservice " + args + " failed, exitCode " + exitCode + ": " + TextUtils.join(" ", stderr));
+            }
+            if (onDone != null) {
+                onDone.run();
             }
         };
         String command = "dumpsys sensorservice " + args;
@@ -578,7 +585,10 @@ public class ForceDozeService extends Service {
             if (motionSensorsRestricted) {
                 log("Re-enabling motion sensors");
                 motionSensorsRestricted = false;
-                runSensorServiceCommand("enable");
+                // Android's adaptive brightness registers its light sensor on wake-up, which is
+                // rejected while restricted and not retried by 'enable', so redo it afterwards.
+                // Own thread: the fix sleeps and this callback runs on the shell's thread.
+                runSensorServiceCommand("enable", () -> new Thread(this::autoRotateBrightnessFix).start());
             }
         }
     }
@@ -767,15 +777,6 @@ public class ForceDozeService extends Service {
         reEnableBlockedAppsAndNotifications();
 
         restoreMotionSensors();
-        if (disableMotionSensors) {
-            enableSensorsTimer = new Timer();
-            enableSensorsTimer.schedule(new TimerTask() {
-                @Override
-                public void run() {
-                    autoRotateBrightnessFix();
-                }
-            }, 2000);
-        }
 
         if (showPersistentNotif) {
             Timer updateNotif = new Timer();
