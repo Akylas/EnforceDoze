@@ -39,6 +39,8 @@
     <string name="hi_text">Hi!</string>
     <string name="disable_motion_sensors_setting_title">Disable motion sensors on screen off</string>
     <string name="disable_motion_sensors_setting_summary">Disable device motion sensors when the device goes into Doze mode. This also disables system sensors such as tap-to-wake and auto-brightness until the screen turns on</string>
+    <string name="quick_doze_setting_title">Quick Doze (Android 16+)</string>
+    <string name="quick_doze_setting_summary">Keep Doze active while the device moves without disabling sensors, so tap-to-wake and adaptive brightness keep working. Replaces the Disable motion sensors option when active. Experimental</string>
     <string name="disable_all_sensors_setting_title">Disable all sensors on screen off</string>
     <string name="disable_all_sensors_setting_summary">Disable seall sensors when the device goes into Doze mode (motion, camera...)</string>
     <string name="enable_battery_saver_setting_title">Turn on Battery Saver on screen off</string>

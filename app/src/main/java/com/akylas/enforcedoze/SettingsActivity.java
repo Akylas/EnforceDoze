@@ -828,11 +828,16 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                     Preference turnOffBluetoothInDoze = findPreference("turnOffBluetoothInDoze");
                     Preference turnOffGPSInDoze = findPreference("turnOffGPSInDoze");
                     Preference whitelistAppsFromDozeMode = findPreference("whitelistAppsFromDozeMode");
+                    Preference useQuickDoze = findPreference("useQuickDoze");
 
                     setPreferenceState(turnOffDataInDoze, enabled, R.string.disable_data_during_doze_setting_summary);
                     setPreferenceState(dozeNotificationBlocklist, enabled, R.string.notif_blocklist_setting_summary);
                     setPreferenceState(dozeAppBlocklist, enabled, R.string.app_blocklist_setting_summary);
                     setPreferenceState(turnOffAllSensorsInDoze, enabled, R.string.disable_all_sensors_setting_summary);
+                    if (useQuickDoze != null) {
+                        useQuickDoze.setVisible(Build.VERSION.SDK_INT >= ForceDozeService.QUICK_DOZE_MIN_SDK);
+                    }
+                    setPreferenceState(useQuickDoze, enabled, R.string.quick_doze_setting_summary);
                     setPreferenceState(turnOnBatterySaverInDoze, enabled, R.string.enable_battery_saver_setting_summary);
                     setPreferenceState(turnOffBiometricsInDoze, enabled, R.string.disable_biometrics_setting_summary);
                     setPreferenceState(turnOnAirplaneInDoze, enabled, R.string.enable_airplane_setting_summary);
@@ -858,6 +863,7 @@ public class SettingsActivity extends AppCompatActivity implements PreferenceFra
                                 .edit()
                                 .putBoolean("turnOnBatterySaverInDoze", false)
                                 .putBoolean("turnOffAllSensorsInDoze", false)
+                                .putBoolean("useQuickDoze", false)
                                 .putBoolean("turnOffBiometricsInDoze", false)
                                 .putBoolean("turnOnAirplaneInDoze", false)
                                 .putBoolean("turnOffBluetoothInDoze", false)

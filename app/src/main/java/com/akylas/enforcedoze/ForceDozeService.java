@@ -75,6 +75,9 @@ public class ForceDozeService extends Service {
     ShizukuHandler shizukuHandler;
     boolean disableWhenCharging = true;
     boolean disableMotionSensors = false;
+    boolean useQuickDoze = false;
+    // set while "force-modemanager-quickdoze true" is in effect, so leaveDoze() undoes exactly that
+    boolean quickDozeForced = false;
     // set while 'dumpsys sensorservice restrict' is in effect, guarded by sensorLock
     boolean motionSensorsRestricted = false;
     final Object sensorLock = new Object();
@@ -245,6 +248,7 @@ public class ForceDozeService extends Service {
         useAutoRotateAndBrightnessFix = getDefaultSharedPreferences(getApplicationContext()).getBoolean("autoRotateAndBrightnessFix", false);
         sensorWhitelistPackage = getDefaultSharedPreferences(getApplicationContext()).getString("sensorWhitelistPackage", "");
         disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", false);
+        useQuickDoze = getDefaultSharedPreferences(getApplicationContext()).getBoolean("useQuickDoze", false);
         disableStats = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableStats", false);
         disableLogcat = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableLogcat", false);
         disableWhenCharging = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableWhenCharging", true);
@@ -414,7 +418,9 @@ public class ForceDozeService extends Service {
         sensorWhitelistPackage = getDefaultSharedPreferences(getApplicationContext()).getString("sensorWhitelistPackage", "");
         log("sensorWhitelistPackage: " + sensorWhitelistPackage);
         disableMotionSensors = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableMotionSensors", false);
+        useQuickDoze = getDefaultSharedPreferences(getApplicationContext()).getBoolean("useQuickDoze", false);
         log("disableMotionSensors: " + disableMotionSensors);
+        log("useQuickDoze: " + useQuickDoze);
         disableStats = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableStats", false);
         log("disableStats: " + disableStats);
         disableLogcat = getDefaultSharedPreferences(getApplicationContext()).getBoolean("disableLogcat", false);
@@ -583,10 +589,32 @@ public class ForceDozeService extends Service {
         }
     }
 
+    // Android 16+ "quick doze": lets the mode manager keep Doze active when the device moves, so
+    // sensorservice does not have to be restricted. use_mode_manager must be in device_idle_constants
+    // (appended, not overwritten, as the user or the system may have other values there).
+    static final int QUICK_DOZE_MIN_SDK = 36;
+    static final String QUICK_DOZE_ENABLE_MODE_MANAGER =
+            "c=$(settings get global device_idle_constants); "
+                    + "case \",$c,\" in *,use_mode_manager=true,*) ;; "
+                    + "*) if [ -z \"$c\" ] || [ \"$c\" = null ]; then "
+                    + "settings put global device_idle_constants use_mode_manager=true; "
+                    + "else settings put global device_idle_constants \"$c,use_mode_manager=true\"; fi; sleep 1;; esac";
+
+    private boolean canUseQuickDoze() {
+        return useQuickDoze && Build.VERSION.SDK_INT >= QUICK_DOZE_MIN_SDK && (isSuAvailable || isShizukuAvailable);
+    }
+
     public void applyDoze() {
         if (Utils.isDeviceRunningOnN()) {
             if (isSuAvailable || isShizukuAvailable) {
-                executeCommandWithRoot("dumpsys deviceidle force-idle deep");
+                if (canUseQuickDoze()) {
+                    log("Using quick doze instead of restricting motion sensors");
+                    quickDozeForced = true;
+                    executeCommandWithRoot(QUICK_DOZE_ENABLE_MODE_MANAGER
+                            + "; dumpsys deviceidle force-modemanager-quickdoze true; dumpsys deviceidle force-idle deep");
+                } else {
+                    executeCommandWithRoot("dumpsys deviceidle force-idle deep");
+                }
             } else {
                 DozeTunableHandler handler = DozeTunableHandler.getInstance();
                 log("Unrooted device, putting custom values in device_idle_constants...");
@@ -605,7 +633,12 @@ public class ForceDozeService extends Service {
     public void leaveDoze() {
         if (Utils.isDeviceRunningOnN()) {
             if (isSuAvailable || isShizukuAvailable) {
-                executeCommandWithRoot("dumpsys deviceidle unforce");
+                if (quickDozeForced) {
+                    quickDozeForced = false;
+                    executeCommandWithRoot("dumpsys deviceidle force-modemanager-quickdoze false; dumpsys deviceidle unforce");
+                } else {
+                    executeCommandWithRoot("dumpsys deviceidle unforce");
+                }
             } else {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                     executeCommand("device_config reset trusted_defaults device_idle");
@@ -692,7 +725,9 @@ public class ForceDozeService extends Service {
                     saveDozeDataStats();
                 }
 
-                if (disableMotionSensors) {
+                if (quickDozeForced) {
+                    log("Not disabling motion sensors because quick doze is used");
+                } else if (disableMotionSensors) {
                     disableSensorsTimer = new Timer();
                     disableSensorsTimer.schedule(new TimerTask() {
                         @Override
