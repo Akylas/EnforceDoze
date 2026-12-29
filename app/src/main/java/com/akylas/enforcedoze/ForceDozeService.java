@@ -594,7 +594,7 @@ public class ForceDozeService extends Service {
                 // Android's adaptive brightness registers its light sensor on wake-up, which is
                 // rejected while restricted and not retried by 'enable', so redo it afterwards.
                 // Own thread: the fix sleeps and this callback runs on the shell's thread.
-                runSensorServiceCommand("enable", () -> new Thread(this::autoRotateBrightnessFix).start());
+                runSensorServiceCommand("enable", () -> new Thread(this::reRegisterBrightnessSensor).start());
             }
         }
     }
@@ -992,6 +992,21 @@ public class ForceDozeService extends Service {
         editor.apply();
         editor.putStringSet("dozeUsageDataAdvanced", dozeUsageData);
         editor.apply();
+    }
+
+    /**
+     * Makes Android's adaptive brightness register its light sensor again after 'sensorservice enable'.
+     * Uses the opt-in auto-rotate/brightness fix when it is on and can write settings, otherwise
+     * toggles the brightness mode through the root/Shizuku shell so it also works by default.
+     */
+    private void reRegisterBrightnessSensor() {
+        Context context = getApplicationContext();
+        if (useAutoRotateAndBrightnessFix && Utils.isWriteSettingsPermissionGranted(context)) {
+            autoRotateBrightnessFix();
+        } else if (Utils.isAutoBrightnessEnabled(context) && (isSuAvailable || isShizukuAvailable)) {
+            log("Re-registering adaptive brightness by toggling screen_brightness_mode");
+            executeCommandWithRoot("settings put system screen_brightness_mode 0; sleep 0.1; settings put system screen_brightness_mode 1");
+        }
     }
 
     public void autoRotateBrightnessFix() {
