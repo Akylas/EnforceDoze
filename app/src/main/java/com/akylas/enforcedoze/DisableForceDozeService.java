@@ -17,6 +17,10 @@ public class DisableForceDozeService extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         log("com.akylas.enforcedoze.DISABLE_FORCEDOZE broadcast intent received");
+        if (!Utils.isExternalControlAllowed(context)) {
+            log("External control is disabled in settings, ignoring broadcast");
+            return;
+        }
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean("serviceEnabled", false).apply();
         Utils.stopForceDozeService(context);
     }

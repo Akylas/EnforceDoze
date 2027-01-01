@@ -201,6 +201,8 @@
     <string name="disable_stats_setting_title">Disable statistics</string>
     <string name="disable_logcat_setting_summary">Prevent ForceDoze from logging to system logcat</string>
     <string name="disable_logcat_setting_title">Disable Logcat</string>
+    <string name="allow_external_control_setting_title">Allow other apps to control EnforceDoze</string>
+    <string name="allow_external_control_setting_summary">Let other apps (e.g. Tasker) enable or disable EnforceDoze, change its settings and edit the Doze whitelist through broadcasts. Only enable this if you trust the apps installed on your device.</string>
 
     <string name="usage_access_permission">App Usage Access</string>
     <string name="usage_access_explanation">To query current focused app, the app needs "Usage Access" permission. You need to enable it by opening "Usage Access" settings</string>

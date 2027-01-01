@@ -239,6 +239,10 @@ public class WhitelistAppsActivity extends AppCompatActivity {
     }
 
     public void modifyWhitelist(String packageName, boolean remove) {
+        if (!Utils.isValidPackageName(packageName)) {
+            log("Ignoring invalid package name " + packageName);
+            return;
+        }
         if (remove) {
             log("Removing app " + packageName + " from Doze whitelist");
             executeCommand("dumpsys deviceidle whitelist -" + packageName);

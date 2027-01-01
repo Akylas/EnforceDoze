@@ -202,6 +202,11 @@
             android:title="@string/disable_stats_setting_title" />
         <SwitchPreferenceCompat
             android:defaultValue="false"
+            android:key="allowExternalControl"
+            android:summary="@string/allow_external_control_setting_summary"
+            android:title="@string/allow_external_control_setting_title" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
             android:key="disableLogcat"
             android:summary="@string/disable_logcat_setting_summary"
             android:title="@string/disable_logcat_setting_title" />

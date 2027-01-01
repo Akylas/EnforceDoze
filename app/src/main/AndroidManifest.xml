@@ -79,6 +79,10 @@
             </intent-filter>
         </receiver>
         <receiver
+            android:name="com.akylas.enforcedoze.EnableForceDozeInternalReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name="com.akylas.enforcedoze.DisableForceDozeService"
             android:enabled="true"
             android:exported="true">

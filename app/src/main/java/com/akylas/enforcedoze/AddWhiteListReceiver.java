@@ -19,9 +19,13 @@ public class AddWhiteListReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         log("com.akylas.enforcedoze.ADD_WHITELIST broadcast intent received");
+        if (!Utils.isExternalControlAllowed(context)) {
+            log("External control is disabled in settings, ignoring broadcast");
+            return;
+        }
         final String packageName = intent.getStringExtra("packageName");
-        log("Package name received: " + packageName);
-        if (packageName != null) {
+        if (packageName != null && Utils.isValidPackageName(packageName)) {
+            log("Package name received: " + packageName);
             AsyncTask.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -36,7 +40,7 @@ public class AddWhiteListReceiver extends BroadcastReceiver {
                 }
             });
         } else {
-            log("Package name null or empty");
+            log("Package name null, empty or invalid");
         }
     }
 }
