@@ -39,6 +39,7 @@ import java.util.Calendar;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 import static android.content.Context.BATTERY_SERVICE;
 import static android.preference.PreferenceManager.getDefaultSharedPreferences;
@@ -467,6 +468,18 @@ public class Utils {
         return ((Settings.Secure.getInt(contentResolver, "lock_screen_lock_after_timeout", 5000) / 1000f) / 60f);
     }
 
+    private static final Pattern PACKAGE_NAME_PATTERN = Pattern.compile("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)*");
+
+    /** Strict check for values that get concatenated into shell commands. */
+    public static boolean isValidPackageName(String packageName) {
+        return packageName != null && PACKAGE_NAME_PATTERN.matcher(packageName).matches();
+    }
+
+    /** Opt-in: exported broadcast receivers ignore other apps unless the user allows it. */
+    public static boolean isExternalControlAllowed(Context context) {
+        return getDefaultSharedPreferences(context).getBoolean("allowExternalControl", false);
+    }
+
     public static boolean doesSettingExist(String settingName) {
         String[] updatableSettings = {"ignoreIfHotspot", "turnOffDataInDoze", "turnOffWiFiInDoze", "ignoreLockscreenTimeout",
                 "dozeEnterDelay", "useAutoRotateAndBrightnessFix", "enableSensors", "disableWhenCharging",
@@ -551,7 +564,7 @@ public class Utils {
         }
 
         // Create broadcast intent to enable ForceDoze when tapping the notification
-        Intent enableIntent = new Intent(context, EnableForceDozeService.class);
+        Intent enableIntent = new Intent(context, EnableForceDozeInternalReceiver.class);
         enableIntent.setAction("com.akylas.enforcedoze.ENABLE_FORCEDOZE");
         PendingIntent pendingIntent = PendingIntent.getBroadcast(
             context, 

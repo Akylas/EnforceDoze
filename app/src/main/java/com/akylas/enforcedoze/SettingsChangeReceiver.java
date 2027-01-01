@@ -16,6 +16,10 @@ public class SettingsChangeReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         log("com.akylas.enforcedoze.CHANGE_SETTING broadcast intent received");
+        if (!Utils.isExternalControlAllowed(context)) {
+            log("External control is disabled in settings, ignoring broadcast");
+            return;
+        }
         final String settingName = intent.getStringExtra("settingName");
         final String settingValue = intent.getStringExtra("settingValue");
 
